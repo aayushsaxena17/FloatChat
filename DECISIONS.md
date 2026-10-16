@@ -2553,3 +2553,235 @@ contract; preferred long-term, out of scope tonight); treating quarantined slots
 to the run now (rejected tonight: it changes the Stage 1 gate's evidence semantics without a
 review).
 
+
+## ADR-0087 - Stage 7 identity: OIDC with PKCE, JWT validation in the API, roles in FloatChat's database, a local issuer for development
+
+Status: accepted under the owner's authority (ADR-0039), 2026-10-16 (Stage 7 plan review).
+
+Context: PRD §15.1 asks for Authorization Code with PKCE against a managed provider and for
+FastAPI to validate signature, issuer, audience, expiry and claims; §15.2 asks for `researcher`
+and `administrator` in v1 with administrators managing roles; §16.1 forbids a frontend rebuild
+for rotation. The owner provides the provider account (build prompt, "Needs from Aayush").
+
+Decision:
+
+1. **Provider.** Auth0's free plan is recommended to the owner
+   ([docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md)); the code depends only on OIDC
+   discovery, a JWKS, RS256/ES256 JWT access tokens and a configurable audience, so any
+   compliant provider works. The owner hands over `OIDC_ISSUER`, `OIDC_AUDIENCE`,
+   `OIDC_CLIENT_ID` and `AUTH_BOOTSTRAP_ADMIN_EMAILS`; there is no client secret (public SPA).
+2. **Validation.** `floatchat_core.auth.OidcValidator` fetches
+   `{issuer}/.well-known/openid-configuration` and the JWKS lazily, caches them, refreshes on an
+   unknown `kid` at most once a minute, and verifies with `PyJWT` + `cryptography`: signature,
+   `iss` equal to the configured issuer, `aud` containing the configured audience, `exp`, `nbf`
+   and `iat` with 60 s leeway, non-empty `sub`, `alg` restricted to RS256 and ES256. Failures are
+   401 `unauthenticated` with `WWW-Authenticate: Bearer error="invalid_token"`; a discovery or
+   JWKS fetch failure with an empty cache is 503 `auth_unavailable`. `OIDC_URL_REWRITE`
+   (`from=>to`, a prefix pair) is applied to the discovery URL and to every URL read from the
+   discovery document (`jwks_uri`, `userinfo_endpoint`); the dev stack sets
+   `http://localhost:5556/dex=>http://dex:5556/dex`, which is a no-op for any other issuer.
+3. **Accounts and roles.** `app.account` keys on `(issuer, subject)`. A first authenticated
+   request provisions the row from the provider's `userinfo` endpoint (email, `email_verified`,
+   name), refreshed at most daily; a provider without `userinfo` yields an account without an
+   email. Role defaults to `researcher`; a verified email listed in
+   `AUTH_BOOTSTRAP_ADMIN_EMAILS` becomes `administrator` at provisioning. Administrators change
+   roles through the admin API; the last administrator cannot be demoted or disabled. Role
+   checks run in FastAPI after validation (PRD §15.2); the LLM never sees or sets roles.
+4. **Browser.** `oidc-client-ts` through `react-oidc-context`, configured from
+   `GET /v1/auth/config` (public: issuer, client id, audience, scopes `openid profile email
+   offline_access`). The user and tokens live in the library's default `sessionStorage` store
+   (per tab, cleared when it closes; never `localStorage`), so a reload does not need a silent
+   iframe renewal that third-party-cookie blocking breaks; renewal uses refresh-token rotation;
+   sign-out uses the provider's `end_session_endpoint` when advertised. Every client
+   sends `Authorization: Bearer`; SSE already runs over `fetch`, so the header reaches the
+   stream routes too.
+5. **Local issuer.** The dev stack runs Dex (pinned digest in `infra/images.json`) with a
+   public PKCE client `floatchat-web`, `web.allowedOrigins` for `http://localhost:5173`,
+   `:5174` and the `127.0.0.1` pair (the browser exchanges the code against Dex directly),
+   `oauth2.skipApprovalScreen: true`, static users `admin@floatchat.local` and
+   `researcher@floatchat.local` (development passwords in the compose file, not secrets),
+   `oauth2.passwordConnector: local` so `scripts/dev_token.py` and the Playwright helper obtain
+   tokens without a browser, and a healthcheck so `compose up --wait` covers it. CI's
+   integration job uses the same container. Before anything is built on it, one password-grant
+   call against the pinned image shows whether its access token is a JWT; if it is opaque, the
+   dev stack validates the ID token instead and this ADR is amended. Unit tests sign
+   tokens with a key generated in the test and inject the JWKS; no test fetches a network
+   issuer. Setting the three `OIDC_*` values switches the stack to the real provider.
+
+Alternatives: roles as provider claims through an Auth0 Action (rejected: provider-specific
+setup on the owner's side, and §15.2 puts role management in FloatChat); Clerk (rejected:
+session-token SDK rather than a plain PKCE flow against an API audience); self-hosted Keycloak
+(rejected: not managed, and a JVM does not fit beside the stack on the 3.7 GB host); a cookie
+BFF session (deferred: PRD §14.3 allows it, but it adds server-side session state and a
+same-site requirement the Stage 8 split hosting does not meet); `python-jose` or `authlib`
+(rejected: `PyJWT` is the smaller, maintained dependency with a JWKS client).
+
+## ADR-0088 - Account scoping and quotas: dimensions, defaults, overrides, status codes
+
+Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
+
+Context: Stages 4-6 scoped conversations, jobs and forecast runs to a browser-generated
+`X-FloatChat-Client` header (ADR-0073, ADR-0079), a placeholder for identity. PRD §15.3 lists
+the quota dimensions; the build prompt picks requests per minute, concurrent jobs, maximum
+date range and area, LLM tokens per day, and "429 with Retry-After".
+
+Decision:
+
+1. **Scoping.** `account_id` replaces the client header on `app.chat_conversation`, `app.job`,
+   `app.forecast_run` and `app.llm_call`. Lists filter by the caller's account; a resource of
+   another account answers 404 (no existence leak). Rows created before the migration keep
+   their `client_id` and are not listed. The header is removed from the API, the web and the
+   scripts; scripts authenticate with `FLOATCHAT_API_TOKEN`.
+2. **Policy.** `QuotaPolicy` per role with per-account overrides in
+   `app.account.quota_overrides` (administrator-editable):
+
+   | dimension | researcher | administrator |
+   | --- | --- | --- |
+   | requests/min, `interactive` class | 120 | 600 |
+   | requests/min, `chat` class | 20 | 60 |
+   | requests/min, `jobs` class (create export or forecast) | 10 | 60 |
+   | concurrent active jobs | 3 | 10 |
+   | LLM tokens per UTC day | 200 000 | 1 000 000 |
+   | interactive date range (days) | 366 (`QUERY_TIME_SPAN_DAYS`) | 366 |
+   | interactive area (square degrees) | measured from the largest named region at implementation | same |
+
+   Public unauthenticated routes are limited per client address at 60/min; the address is
+   taken from `X-Forwarded-For` behind `TRUSTED_PROXY_HOPS` proxies (0 in development; Caddy
+   and Cloudflare in Stage 8), otherwise from the socket. Global caps
+   (`LLM_DAILY_TOKEN_CAP`, `LLM_DAILY_USD_CAP`, `QueryLimits`, `JobLimits`) stay.
+3. **Mechanics.** Requests per minute: a Redis sliding window per account and class
+   (`ZADD`, `ZREMRANGEBYSCORE`, `ZCARD` in one Lua script, 60 s keys); when Redis errors, an
+   in-process token bucket with the same rate takes over and a counter records the fallback.
+   Concurrent jobs: counted and reserved inside the job-creation transaction with the
+   account row locked. Token-day: the sum of `app.llm_call` tokens for the account and UTC day,
+   checked before planning. Date range and area: in plan validation, after the existing
+   limits, using the resolved policy.
+4. **Status codes.** Rate, concurrency and token-day rejections are 429 `quota_exceeded` with
+   `Retry-After` (seconds until the window frees; the expected end of the oldest active job,
+   at least 30 s; seconds to UTC midnight) and `X-RateLimit-Limit`, `X-RateLimit-Remaining`.
+   Date-range and area rejections keep the existing envelope: 422 `plan_invalid` with the
+   detail code `unbounded_request` naming the limit, and no `Retry-After`: time does not make
+   the request valid, and RFC 6585 defines 429 for request rates. The gate report flags this
+   reading of the build prompt.
+5. **Accounting.** `app.usage_daily(account_id, day, route_class, requests, rejected,
+   llm_tokens, jobs_created)` is written by a batched in-process aggregator (10 s flush, flush
+   on shutdown) and read by the admin usage screen.
+
+Alternatives: keeping the client header beside accounts (rejected: two identities, one
+unverified); fail-closed rate limiting without Redis (rejected: the limiter is a cost control,
+not an authorisation control, and an outage would take the API down with it; the fallback
+bucket keeps the rate); 429 for date-range and area (rejected above); per-account quotas in a
+separate table (rejected for v1: a JSON override column with a validated schema is enough).
+
+## ADR-0089 - Security controls, the security test suite, dependency scanning and SBOM
+
+Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
+
+Context: PRD §16.3-§16.5 and §20.6; the build prompt asks for tests of SQL injection, prompt
+injection, object-key traversal, broken object-level authorisation and oversized requests,
+non-root containers, vulnerability scanning in CI and an SBOM. Working rule 8 asks for an ADR
+before new tooling.
+
+Decision:
+
+1. **Controls added.** A body-cap middleware on `/v1` (the existing 413 `payload_too_large`;
+   256 KiB default, `REQUEST_BODY_BYTES`; the query route keeps its own 64 KiB; `Content-Length` is
+   checked first, then the stream is counted). CORS from `CORS_ALLOWED_ORIGINS` (empty: same
+   origin only; Stage 8 adds the Pages origin). Security headers on API responses
+   (`X-Content-Type-Options`, `Cache-Control: no-store` on authenticated routes,
+   `Referrer-Policy`). Existing controls stay as they are: parameterised SQL, allow-listed
+   identifiers, server-generated object keys, signed artefact tokens, fixed upstream hosts,
+   non-root images (uid 10001 API and workers, `node` web).
+2. **Test suite** `tests/stage7/security/`, part of the offline pytest run and a named CI
+   step: SQL injection through every string parameter and the chat text (the offline planner;
+   assertions on the compiled SQL and on 4xx envelopes), prompt injection (adversarial messages
+   asking the planner to ignore rules, exfiltrate the prompt or run SQL: the plan still passes
+   the validator or the message is refused, the answer repeats no instruction), object-key
+   traversal in artefact ids and export names, broken object-level authorisation (two
+   principals; the other's conversations, jobs, forecasts, artefacts and events answer 404),
+   role escalation (a researcher on every `/v1/admin` route is 403; self-promotion is 403; the
+   last administrator cannot be demoted), oversized requests (413 by `Content-Length` and by
+   stream, oversized plan fields 422), idempotency replay (the same key with a different body
+   is 409, with the same body returns the same job), malicious chart and Markdown payloads (the
+   chart spec allow-list rejects script-bearing fields; the chat renderer test asserts no HTML
+   is injected), SSRF (the upstream adapter refuses a non-Argovis host, scheme or redirect), and
+   an image test asserting every Dockerfile sets a non-root `USER`.
+3. **Scanning in CI.** In `security.yml`, beside the secret scans: `pip-audit` over
+   `uv export --frozen --no-dev --no-emit-workspace` and `pnpm audit --prod --audit-level=high`.
+   In `ci.yml`'s docker job, where the images are already built: Trivy image scans of the API
+   and web images failing on fixed CRITICAL and HIGH findings, with a dated allowlist file
+   `security/vulnerability-allowlist.yml` for accepted findings (each with reason and expiry).
+   The same Trivy run writes CycloneDX SBOMs for both images, uploaded as workflow artefacts; `make sbom` runs Trivy in Docker locally and writes `sbom/*.cdx.json` (ignored
+   by git; Stage 8 attaches them to releases).
+
+Alternatives: Grype and Syft (equivalent; one tool is simpler and Trivy covers scan and SBOM);
+`safety` (rejected: commercial database terms); an OWASP ZAP dynamic scan (deferred to Stage 8
+against staging); committing SBOMs to the repository (rejected: build outputs that change with
+every lock update).
+
+## ADR-0090 - OpenTelemetry end to end: SDK, Jaeger and Prometheus in the dev stack, queue propagation, metrics and alerts
+
+Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
+
+Context: PRD §18 and §4 (vendor-neutral traces, metrics and correlated logs); the build prompt
+asks for traces across API → queue → worker → storage, a metrics subset and four alerts. The
+host has 3.7 GB of memory with the stack running (ADR-0086 context).
+
+Decision:
+
+1. **SDK.** `opentelemetry-sdk` with OTLP over HTTP in the API and every worker entry point,
+   configured from `TELEMETRY_ENABLED` (default true in the stack, false under pytest),
+   `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`,
+   `OTEL_SERVICE_NAME`. Instrumentations: FastAPI, psycopg, redis, httpx, botocore. Spans
+   carry plan hash, route class, dataset, job id, chunk id, run id and account id (never a
+   token, email or prompt text). Log records gain `trace_id` and `span_id`.
+2. **Backends.** Jaeger all-in-one (OTLP 4318, UI 16686, in-memory with
+   `--memory.max-traces` sized for the limit, 256 MiB) and Prometheus 3 started with
+   `--web.enable-otlp-receiver` (metrics pushed to `/api/v1/otlp/v1/metrics`, 256 MiB limit,
+   7-day retention, `otlp.promote_resource_attributes: [service.name]` so series keep their
+   service label; instruments declare units and the first export is checked so the OTLP
+   translation does not produce `_total_total`) as two dev-stack services with pinned digests;
+   no collector. A new `python3 -m scripts.dev dev --lean` flag leaves them and Dex's
+   companions out for heavy local runs; the full stack's memory is measured once early in W5
+   and recorded.
+3. **Propagation across the queue.** `trace_context` (W3C `traceparent`, optional
+   `tracestate`) is written on `app.job` at creation and on `app.ingestion_run` at admission;
+   the jobs worker starts the job span as a child of the stored context and each later run as
+   a child with a link; the Stage 1 supervisor, acquire and process workers continue the run's
+   context. One chat request that offers and creates a job is therefore one trace from the
+   API through the workers to MinIO.
+4. **Metrics and alerts.** The instruments listed in `docs/stage7-plan.md` §5. Rules in
+   `infra/observability/alerts.yml`: `IngestionStale` (no completed daily run for 26 h),
+   `QueueAgeHigh` (oldest queued job above 10 min for 5 min), `JobFailureSpike` (failed share
+   above 25 % over 15 min with at least 4 finished jobs), `LlmStructuredOutputFailures`
+   (failure share above 20 % over 15 min with at least 5 calls). They are visible in the
+   Prometheus alerts page; notification routing (Alertmanager) is Stage 8.
+
+Alternatives: an OpenTelemetry Collector in front (deferred to Stage 8 for tail sampling and
+fan-out; one more process now); Grafana Tempo, Loki and Grafana (rejected on memory and
+operating surface for this stage); Prometheus scraping a `/metrics` endpoint on every service
+(rejected: workers would each need an HTTP listener; the OTLP receiver keeps one path);
+`prometheus-client` directly (rejected: a second metrics API beside OTel).
+
+## ADR-0091 - Admin API and screens: accounts, usage, ingestion runs
+
+Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
+
+Context: the build prompt asks for admin screens for usage and ingestion runs; PRD §15.2 gives
+administrators users, roles, quotas and operational controls; PRD §9 (v2 note) says the admin
+area is React over the same API with no Django admin.
+
+Decision: `/v1/admin/*` routes behind `require_role("administrator")`: `GET /accounts`
+(search, role, last seen, 7- and 30-day usage), `PATCH /accounts/{id}` (role, disabled flag,
+quota overrides validated against the policy schema; last-administrator guard; every change
+written to `app.audit_event` with actor, target, before and after), `GET /usage` (daily
+series per route class, LLM tokens and jobs for a window, totals), `GET /ingestion/runs`
+(environment, status, timing, chunk and profile counts, quarantined slots, admitted-by job)
+and `GET /ingestion/runs/{id}` (chunks, attempts, events). Web routes `/admin/usage` and
+`/admin/ingestion` under the existing `Layout`, listed in the navigation for administrators
+only; a researcher opening them sees a 403 page. No operational controls beyond role and
+quota editing in this stage (retry and cancel of ingestion runs remain CLI operations).
+
+Alternatives: a separate admin application (rejected: PRD §9); embedding Grafana for usage
+(rejected: role model and memory); write controls on ingestion runs in the UI (deferred to a
+Stage 8 runbook follow-up).

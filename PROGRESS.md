@@ -909,3 +909,28 @@ Plan [docs/stage6-plan.md](docs/stage6-plan.md), ADR-0082 to ADR-0085.
       report is now reported and never selected.
 - [x] Gate report `docs/stage6-gate.md`.
 - [ ] Pull request (draft #19 open; final push pending the credential channel).
+
+## Stage 7 - auth, quotas, security, observability (branch `codex/stage-7`, from `main`)
+
+Plan [docs/stage7-plan.md](docs/stage7-plan.md), ADR-0087 to ADR-0091; the owner's provider
+checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
+
+- [x] Plan and ADRs written before code (2026-10-16).
+- [x] Advisor agreement recorded (ADR-0039, 2026-10-16): agreed with amendments, applied in the
+      same commit: `app.audit_event` in the migration, Dex `allowedOrigins`, approval skip and
+      healthcheck, the issuer rewrite as a prefix pair applied to every discovery URL,
+      `sessionStorage` instead of in-memory tokens, the existing-test strategy named, the Dex
+      access-token format verified first, the verification-mail wording, the existing
+      `plan_invalid`/`payload_too_large` envelopes reused, `--no-emit-workspace`, Trivy in the
+      docker job, `TRUSTED_PROXY_HOPS`, Prometheus naming and resource labels, Jaeger
+      `max-traces`, and an early memory measurement.
+- [ ] Migration 0021: accounts, usage, account scoping, trace context.
+- [ ] W1 auth core and `/v1/auth/*`; W2 account scoping and script tokens.
+- [ ] W3 quotas (429 with `Retry-After`, 422 for shape limits), usage accounting.
+- [ ] W5 OpenTelemetry, Jaeger and Prometheus in the dev stack, alert rules.
+- [ ] W6 web login, guards, admin pages, Playwright login helper.
+- [ ] W7 admin API.
+- [ ] W4 security suite, body cap, CORS, `pip-audit`, `pnpm audit`, Trivy, SBOM.
+- [ ] W8 gate report, README, `reports/stage7_*`.
+- Needs from Aayush: `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_CLIENT_ID`,
+  `AUTH_BOOTSTRAP_ADMIN_EMAILS` (the stack logs in through Dex until then).
