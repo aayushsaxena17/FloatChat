@@ -30,8 +30,10 @@ and JWT access tokens with a configurable audience.
    http://localhost:5173, http://127.0.0.1:5173, http://localhost:5174, http://127.0.0.1:5174
    ```
 
-   The dev stack serves 5173 and the host Vite runs on 5174. Stage 8 adds the staging and
-   production domains. Under *Advanced Settings → Grant Types* leave *Authorization Code* and
+   Every one of the three boxes needs all four entries (type one, press Enter, type the next).
+   The app sends its bare origin as the return address, so the entries carry no path. The dev
+   stack serves 5173 and the host Vite runs on 5174. Stage 8 adds the staging and production
+   domains. Under *Advanced Settings → Grant Types* leave *Authorization Code* and
    *Refresh Token* on; under *Refresh Token Rotation* turn rotation on. Save.
 3. **Create an API** (Applications → APIs → Create API), name `FloatChat API`, identifier
 

@@ -148,7 +148,8 @@ clients (`chat/client.ts`, `jobs/client.ts`, `api/client.ts`).
   instrumentations (FastAPI, psycopg, redis, httpx, botocore), span attributes for plan hash,
   route, job id and run id, queue propagation, metrics instruments, Jaeger and Prometheus
   services with pinned digests, alert rules, `docs/observability.md`.
-- **W6 web**: auth provider, login page, callback route, route guard, user menu with sign-out,
+- **W6 web**: auth provider, login page, the code exchange handled at the origin (the
+  return address is the bare origin, so the provider needs no path entries), route guard, user menu with sign-out,
   role-aware navigation, bearer on every client, 401 handling (re-login), 429 handling
   (message with the wait), admin pages, Playwright login helper through Dex, tests.
 - **W7 admin API**: `/v1/admin/accounts` (list, patch role and overrides), `/v1/admin/usage`,
