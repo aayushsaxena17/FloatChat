@@ -929,16 +929,21 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
       OpenAPI security scheme) and W2 account scoping of chat, jobs and forecasts; Dex in the dev
       stack (its access token verified to be an RS256 JWT with `aud` = client id). Web login,
       guards, account menu, admin gate, Playwright sign-in helper (W6 except the admin pages).
-- [ ] W2 remainder: `scripts/dev_token.py` and `FLOATCHAT_API_TOKEN` in `eval/forecast/harness.py`,
-      `scripts/stage5_report.py`, `scripts/integration.py` (they still send the old header).
-- [ ] Rebuild the dev stack and verify: migration 0021 applied, `/v1/auth/config` names the
-      owner's Auth0 tenant (values saved 2026-10-16; discovery and JWKS checked from this host),
-      the login redirect reaches Auth0 without a callback mismatch, the Dex flow end to end.
-- [ ] W3 quotas (429 with `Retry-After`, 422 for shape limits), usage accounting.
-- [ ] W5 OpenTelemetry, Jaeger and Prometheus in the dev stack, alert rules.
-- [ ] W6 web login, guards, admin pages, Playwright login helper.
-- [ ] W7 admin API.
-- [ ] W4 security suite, body cap, CORS, `pip-audit`, `pnpm audit`, Trivy, SBOM.
-- [ ] W8 gate report, README, `reports/stage7_*`.
-- Needs from Aayush: `OIDC_ISSUER`, `OIDC_AUDIENCE`, `OIDC_CLIENT_ID`,
-  `AUTH_BOOTSTRAP_ADMIN_EMAILS` (the stack logs in through Dex until then).
+- [x] W2 remainder: `scripts/dev_token.py`; `FLOATCHAT_API_TOKEN` or a Dex token in the forecast
+      harness, the Stage 5 report and the integration run.
+- [x] W3 quotas (ADR-0088): policies with overrides, Redis sliding window with fallback, job
+      concurrency at admission, per-account LLM token day, bounding-box area, usage accounting.
+- [x] W5 observability (ADR-0090): SDK in the API and workers, trace context across the queues,
+      the §18 instruments, Jaeger and Prometheus in the `observability` profile, `--lean`,
+      four alert rules, `docs/observability.md`.
+- [x] W7 admin API and pages: accounts (role, disabled, allowances, audited, last-administrator
+      guard), usage, ingestion runs with chunks and events.
+- [x] W4 security (ADR-0089): body cap, CORS allow-list, response headers, the security suite
+      (40 tests), dependency audits, Trivy scans and SBOMs in CI, `make sbom`.
+- [x] Stack rebuilt 2026-10-17 with the owner's Auth0 values: `/v1/auth/config` names the tenant,
+      an unauthenticated call is 401, migration 0021 applied; the Dex sign-in passes end to end
+      in the browser (scaffold spec). Auth0's own login still fails until the FloatChat API is
+      registered in the tenant (its error names the missing resource server).
+- [ ] W8 gate report, `reports/stage7_*` from `scripts/stage7_report.py`, PR.
+- Needs from Aayush: register the API (`https://api.floatchat.app`, RS256) in the Auth0 tenant
+  so the SPA may request it (checklist step 3); the four values are already in the config env.

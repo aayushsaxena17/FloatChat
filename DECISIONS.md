@@ -2673,6 +2673,16 @@ not an authorisation control, and an outage would take the API down with it; the
 bucket keeps the rate); 429 for date-range and area (rejected above); per-account quotas in a
 separate table (rejected for v1: a JSON override column with a validated schema is enough).
 
+### ADR-0088 amendment (2026-10-17, implementation)
+
+The existing `client_id` text columns of `app.chat_conversation`, `app.analysis_job`,
+`app.forecast_definition` and `app.forecast_run` hold the account id (a UUID string satisfies
+their check constraint) instead of new `account_id` columns: one identity column, no dual
+writes, rows from before the migration simply no longer match. `app.llm_call` gained
+`account_id` because it had no client column. The rate limiter's Redis script, the fallback
+window, `TRUSTED_PROXY_HOPS` and the usage aggregator are as decided; the chat token-day
+check lives in the LLM router (`CallContext.token_cap`) so the ledger is the single source.
+
 ## ADR-0089 - Security controls, the security test suite, dependency scanning and SBOM
 
 Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
@@ -2718,6 +2728,14 @@ Alternatives: Grype and Syft (equivalent; one tool is simpler and Trivy covers s
 `safety` (rejected: commercial database terms); an OWASP ZAP dynamic scan (deferred to Stage 8
 against staging); committing SBOMs to the repository (rejected: build outputs that change with
 every lock update).
+
+### ADR-0089 amendment (2026-10-17, implementation)
+
+The body cap is pure ASGI and outermost: a declared `Content-Length` above the bound is
+answered at once; a body without a usable length (chunked) is buffered up to the bound and
+replayed to the application, because an exception raised from inside `receive()` surfaces as a
+500 through the middleware stack rather than as the 413 envelope. CORS is installed only when
+`CORS_ALLOWED_ORIGINS` names origins. Trivy reads accepted findings from `.trivyignore.yaml`.
 
 ## ADR-0090 - OpenTelemetry end to end: SDK, Jaeger and Prometheus in the dev stack, queue propagation, metrics and alerts
 

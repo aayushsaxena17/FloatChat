@@ -2,7 +2,7 @@
 
 FloatChat is a research workspace for exploring Argo ocean observations through a conversational interface. This repository is being rebuilt from a hackathon prototype into a Python/React monorepo. Stage 0 provides local infrastructure and a tested scaffold; scientific ingestion, query features, and LLM integration belong to later stages.
 
-**Status: under construction. Stages 1 (Argovis ingestion), 2 (query engine and API) and 3 (web dashboard) are accepted and merged; Stage 4 (natural-language assistant, retrieval and the golden benchmark) is in review on `codex/stage-4`.**
+**Status: under construction. Stages 1 to 6 (ingestion, query engine and API, web dashboard, assistant, historical jobs and exports, forecasting) are accepted and merged; Stage 7 (login, quotas, security and observability) is in review on `codex/stage-7`.**
 
 ## Local development
 
@@ -196,6 +196,44 @@ grid, 12 folds, horizons 1-3, seed 20261016); the table there is the source of t
 
 There is no single "improvement over the baseline" number: three of eight series publish a
 model, two keep the baseline, three are refused, and every run shows its backtest table.
+
+### Stage 7 authentication, quotas, security and observability
+
+Every API route except the health probes, `GET /v1/auth/config` and signed artefact downloads
+needs a bearer token from the configured OpenID Connect provider (PRD §15). The browser signs in
+with Authorization Code + PKCE; FastAPI verifies the token's signature through the issuer's
+JWKS, its issuer, audience, expiry and subject, and maps the subject to an `app.account` row
+that carries the role (`researcher` or `administrator`). Roles never come from provider claims:
+the first administrators are the verified emails in `AUTH_BOOTSTRAP_ADMIN_EMAILS`, and
+administrators change roles under `/admin/usage`.
+
+- **Provider.** The dev stack signs in through a local Dex issuer (users
+  `admin@floatchat.local` / `floatchat-admin` and `researcher@floatchat.local` /
+  `floatchat-researcher`). Setting `OIDC_ISSUER`, `OIDC_AUDIENCE` and `OIDC_CLIENT_ID` in the
+  configuration env switches to a managed provider; [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md)
+  is the Auth0 checklist. `GET /v1/auth/config` tells the browser which provider to use, so
+  a tenant change is configuration, not a web build.
+- **Quotas** (ADR-0088). Requests per minute by route class, concurrent jobs, assistant
+  tokens per UTC day, and the longest period and largest bounding box per role, with
+  per-account overrides. Rate, concurrency and token-day rejections are `429 quota_exceeded`
+  with `Retry-After` and `X-RateLimit-*` headers; period and area keep the `422 plan_invalid`
+  envelope. Defaults: `QUOTA_*` environment variables (`floatchat_core.quota.QuotaSettings`).
+- **Security** (ADR-0089). A 256 KiB body cap (`413 payload_too_large`), CORS only from
+  `CORS_ALLOWED_ORIGINS`, conservative response headers, and `tests/stage7/security`: SQL and
+  prompt injection, object-key traversal, broken object-level authorisation, role escalation,
+  oversized requests, idempotency replay, chart and text payloads, SSRF through the upstream
+  adapter, non-root images. CI audits dependencies (`pip-audit`, `pnpm audit`), scans both
+  images with Trivy and publishes CycloneDX SBOMs; `make sbom` does the same locally.
+- **Observability** (ADR-0090). OpenTelemetry traces from the API through the PostgreSQL
+  queues to the workers and object storage, metrics for PRD §18, four alert rules, Jaeger at
+  http://localhost:16686 and Prometheus at http://localhost:9090 in the dev stack
+  (`python3 -m scripts.dev dev --lean` leaves them out). See [docs/observability.md](docs/observability.md).
+- **Admin screens.** `/admin/usage` (accounts, roles, allowances, daily usage) and
+  `/admin/ingestion` (runs with chunks and events) over `/v1/admin/*`.
+
+Scripts that call the API take a token from `FLOATCHAT_API_TOKEN` or fetch one from Dex
+(`uv run python scripts/dev_token.py`). The gate evidence is produced by
+`scripts/stage7_report.py` into `reports/stage7_<date>.md`.
 
 ## Security gate
 
