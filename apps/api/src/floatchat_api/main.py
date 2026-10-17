@@ -1,10 +1,12 @@
 import logging
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from floatchat_core import telemetry
 from floatchat_core.auth import Authenticator
 from floatchat_core.chat.pipeline import ChatService
 from floatchat_core.chat.store import ConversationStore
@@ -65,6 +67,7 @@ def create_app(
         "downloads needs a bearer token from the configured OpenID Connect provider (Stage 7).",
         lifespan=lifespan,
     )
+    telemetry.configure(os.environ.get("OTEL_SERVICE_NAME", "floatchat-api"))
     install_quotas(app, quotas)
     install_auth(app, auth)
     install(app, runtime)
@@ -72,6 +75,7 @@ def create_app(
     install_jobs(app, jobs, quotas)
     install_forecasts(app, forecasts, quotas)
     secure_openapi(app)
+    telemetry.instrument_fastapi(app)
     _configure_logging()
 
     @app.get("/v1/health/live")

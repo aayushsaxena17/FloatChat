@@ -8,6 +8,7 @@ from ..ingestion.numeric import Rejection
 from ..ingestion.planning import Interval
 from ..ingestion.repository import Repository
 from ..ingestion.states import TERMINAL
+from ..telemetry import current_traceparent
 from .model import JobLimits
 from .runner import RunStatus
 
@@ -63,6 +64,7 @@ class RepositoryRuns:
                     {"execution_seconds": self.limits.run_execution_seconds},
                     input_kind="live",
                     descriptor={"live_opt_in": True, "tiles": tiles, "job_id": job_id},
+                    trace_context=current_traceparent(),
                 )
             )
         except Rejection as error:

@@ -22,6 +22,7 @@ from floatchat_core.forecast.model import (
 from floatchat_core.forecast.store import ForecastStore, PostgresForecastStore, validate_run_id
 from floatchat_core.query.errors import QueryError
 from floatchat_core.query.geography import resolve_geography
+from floatchat_core.telemetry import current_traceparent
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -197,6 +198,7 @@ def install_forecasts(
                 plan=canonical,
                 idempotency_key=forecast.idempotency_key,
                 max_active=policy_for(request, quotas).concurrent_jobs,
+                trace_context=current_traceparent(),
             )
         )
         return {

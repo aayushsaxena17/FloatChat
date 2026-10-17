@@ -168,6 +168,8 @@ class Job:
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    # Stage 7 (ADR-0090): the W3C traceparent of the request that created the job.
+    trace_context: str | None = None
 
     @property
     def active(self) -> bool:

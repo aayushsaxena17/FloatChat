@@ -18,6 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ..query.errors import QueryError
+from ..telemetry import meters
 from .config import LlmSettings
 from .ledger import CallRecord, Ledger, MemoryLedger, today
 from .pricing import PriceTable
@@ -218,6 +219,7 @@ class ResilientProvider:
         usd, flagged = self.prices.estimate(
             model, usage.input_tokens, usage.output_tokens + usage.thinking_tokens
         )
+        meters.llm_call(self.provider.name, model, status, usage.input_tokens, usage.output_tokens)
         record = CallRecord(
             feature=feature,
             provider=self.provider.name,
@@ -339,6 +341,7 @@ class ResilientProvider:
         started = self._monotonic()
 
         def failed(route: _Route, error: ProviderError) -> None:
+            meters.llm_structured_failure(self.provider.name, route.provider.model)
             self._record(
                 request.purpose,
                 prompt_version,

@@ -1,5 +1,12 @@
 name: ${COMPOSE_PROJECT_NAME:-floatchat-dev}
 
+# Stage 7 (ADR-0090): traces to Jaeger, metrics to Prometheus's OTLP receiver; off with
+# TELEMETRY_ENABLED=false or when the observability profile is not started (--lean).
+x-telemetry-environment: &telemetry-environment
+  TELEMETRY_ENABLED: ${TELEMETRY_ENABLED:-true}
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
+  OTEL_EXPORTER_OTLP_METRICS_ENDPOINT: http://prometheus:9090/api/v1/otlp/v1/metrics
+
 x-app-environment: &app-environment
   DATABASE_URL: ${DATABASE_URL:?Run scripts/dev.py dev to initialize local configuration}
   REDIS_URL: ${REDIS_URL:?Local Redis URL required (API readiness check)}
@@ -93,7 +100,8 @@ services:
   api:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile, target: runtime }
     environment:
-      <<: *app-environment
+      <<: [*app-environment, *telemetry-environment]
+      OTEL_SERVICE_NAME: floatchat-api
       # Stage 2 read-only query login and the verified Parquet part cache (ADR-0058).
       QUERY_DATABASE_URL: ${QUERY_DATABASE_URL:?Local query role URL required}
       QUERY_OBJECT_CACHE_DIR: /var/lib/floatchat/query-cache
@@ -140,7 +148,8 @@ services:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile, target: runtime }
     mem_limit: 1g
     environment:
-      <<: *worker-environment
+      <<: [*worker-environment, *telemetry-environment]
+      OTEL_SERVICE_NAME: floatchat-acquire
       INGESTION_ACQUIRE_SLOTS: ${INGESTION_ACQUIRE_SLOTS:-4}
       FLOATCHAT_LIVE_INGESTION_ENABLED: ${FLOATCHAT_LIVE_INGESTION_ENABLED:-false}
       ARGOVIS_API_KEY: ${ARGOVIS_API_KEY:-}
@@ -152,7 +161,8 @@ services:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile, target: runtime }
     mem_limit: ${INGESTION_PROCESS_MEMORY:-1500m}
     environment:
-      <<: *worker-environment
+      <<: [*worker-environment, *telemetry-environment]
+      OTEL_SERVICE_NAME: floatchat-process
       INGESTION_PROCESS_WORKERS: ${INGESTION_PROCESS_WORKERS:-1}
       INGESTION_WORKER_MEMORY_BYTES: "1073741824"
     command: [python, scripts/dev_worker.py, process]
@@ -162,7 +172,9 @@ services:
   supervisor:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile, target: runtime }
     mem_limit: 256m
-    environment: *worker-environment
+    environment:
+      <<: [*worker-environment, *telemetry-environment]
+      OTEL_SERVICE_NAME: floatchat-supervisor
     command: [python, scripts/dev_worker.py, supervise]
     volumes: [worker_private:/home/floatchat/private]
     depends_on: *worker-depends
@@ -173,7 +185,8 @@ services:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile, target: runtime }
     mem_limit: ${JOBS_MEMORY:-768m}
     environment:
-      <<: [*app-environment, *worker-environment]
+      <<: [*app-environment, *worker-environment, *telemetry-environment]
+      OTEL_SERVICE_NAME: floatchat-jobs
       QUERY_DATABASE_URL: ${QUERY_DATABASE_URL:?Local query role URL required}
       APPLICATION_COMMIT: ${APPLICATION_COMMIT:-unknown}
       JOBS_QUEUES: ${JOBS_QUEUES:-export,forecast}
@@ -192,7 +205,8 @@ services:
     build: { context: .., dockerfile: infra/docker/api.Dockerfile, target: runtime }
     mem_limit: ${FORECASTS_MEMORY:-640m}
     environment:
-      <<: [*app-environment, *worker-environment]
+      <<: [*app-environment, *worker-environment, *telemetry-environment]
+      OTEL_SERVICE_NAME: floatchat-forecasts
       QUERY_DATABASE_URL: ${QUERY_DATABASE_URL:?Local query role URL required}
       APPLICATION_COMMIT: ${APPLICATION_COMMIT:-unknown}
       JOBS_QUEUES: forecast
@@ -204,6 +218,29 @@ services:
       - forecasts_cache:/var/lib/floatchat/jobs-cache
       - forecasts_export:/var/lib/floatchat/jobs-export
     depends_on: *worker-depends
+    restart: unless-stopped
+  # Stage 7 (ADR-0090): traces and metrics for the dev stack. Both small and in the
+  # "observability" profile, which scripts/dev.py starts unless given --lean.
+  jaeger:
+    image: jaegertracing/jaeger:2.22.0@sha256:836b967b5abcf1f7758066aa6b348619267a2f1459f72d472840570f9bd88a17
+    profiles: [observability]
+    mem_limit: 300m
+    ports: ["127.0.0.1:${JAEGER_PORT:-16686}:16686"]
+    restart: unless-stopped
+  prometheus:
+    image: prom/prometheus:v3.15.0@sha256:efd719c99d83b060d9daefdcf00360461adf279f45ef5391f8d111892118753e
+    profiles: [observability]
+    mem_limit: 300m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --web.enable-otlp-receiver
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"]
     restart: unless-stopped
   # Stage 7 (ADR-0087): the development OpenID Connect issuer (two static users, PKCE client
   # floatchat-web, password grant for scripts). Browser-facing on 5556; the API reaches it as
@@ -236,6 +273,7 @@ services:
 
 volumes:
   postgres_data:
+  prometheus_data:
   redis_data:
   minio_data:
   query_cache:

@@ -18,6 +18,7 @@ from typing import Any
 
 import boto3
 from botocore.config import Config
+from floatchat_core import telemetry
 from floatchat_core.chat.store import app_engine_from_url
 from floatchat_core.config import Settings
 from floatchat_core.forecast.model import ForecastLimits
@@ -187,7 +188,18 @@ def main(queues: tuple[str, ...]) -> int:
         print("invalid_job_queues", flush=True)
         return 2
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
+    telemetry.configure(os.environ.get("OTEL_SERVICE_NAME", "floatchat-jobs"))
     runner, reconciler, _configuration = build(queues)
+    store = runner.store
+
+    def queue_depths() -> list[tuple[float, dict[str, str]]]:
+        return [(depth, {"queue": queue}) for queue, depth, _ in store.queue_stats()]
+
+    def queue_ages() -> list[tuple[float, dict[str, str]]]:
+        return [(oldest, {"queue": queue}) for queue, _, oldest in store.queue_stats()]
+
+    telemetry.meters.observable_gauge("floatchat.queue.depth", queue_depths)
+    telemetry.meters.observable_gauge("floatchat.queue.oldest_age", queue_ages, unit="s")
     stop = False
 
     def request_stop(signum: int, frame: FrameType | None) -> None:

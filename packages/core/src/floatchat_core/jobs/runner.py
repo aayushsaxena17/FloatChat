@@ -23,6 +23,7 @@ from ..query.catalogue import Coverage, EnvironmentInfo, SlotCoverage
 from ..query.errors import QueryError
 from ..query.geography import ResolvedGeography, resolve_geography
 from ..query.plan import QueryPlan
+from ..telemetry import context_from, meters, tracer
 from .model import Job, JobChunk, JobLimits
 from .planner import plan_chunks
 from .store import JobStore
@@ -143,10 +144,16 @@ class JobRunner:
         job = self.store.claim(queues, self.worker, self.limits.lease_seconds)
         if job is None:
             return None
-        try:
-            self.process(job)
-        except LeaseLost:
-            pass
+        # Stage 7 (ADR-0090): the job's work continues the trace of the request that created it.
+        with tracer("floatchat.jobs").start_as_current_span(
+            "job.process",
+            context=context_from(job.trace_context),
+            attributes={"job.id": job.id, "job.kind": job.kind, "job.queue": job.queue},
+        ):
+            try:
+                self.process(job)
+            except LeaseLost:
+                pass
         return job
 
     # -- one job ---------------------------------------------------------------------------
@@ -548,6 +555,13 @@ class JobRunner:
             job.id, state=state, result=result, error=error, progress=progress, finished=True
         )
         self.store.emit(job.id, "finished", {"state": state, "error": error})
+        started = finished.started_at or finished.created_at
+        seconds = None
+        if finished.finished_at is not None and started is not None:
+            seconds = max(0.0, (finished.finished_at - started).total_seconds())
+        meters.job_finished(job.kind, state, seconds)
+        if job.kind == "export":
+            meters.export_finished(state)
         return finished
 
     def _cancel(self, job: Job) -> Job:

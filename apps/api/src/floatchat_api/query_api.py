@@ -25,6 +25,7 @@ from floatchat_core.query.errors import Detail, QueryError
 from floatchat_core.query.limits import QueryLimits
 from floatchat_core.query.plan import BoundingBox, DepthRange, NamedRegion
 from floatchat_core.query.router import QueryService
+from floatchat_core.telemetry import meters
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -469,6 +470,8 @@ def install(app: FastAPI, runtime: QueryRuntime) -> None:
     @app.exception_handler(QueryError)
     async def query_error(request: Request, error: QueryError) -> JSONResponse:
         identifier = getattr(request.state, "correlation_id", None) or correlation_id(request)
+        if error.code == "plan_invalid":
+            meters.plan_validation_failure("api")
         return JSONResponse(
             error.as_dict(identifier),
             status_code=error.status,

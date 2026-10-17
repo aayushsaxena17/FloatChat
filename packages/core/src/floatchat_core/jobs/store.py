@@ -53,7 +53,10 @@ class JobStore(Protocol):
         plan: dict[str, Any],
         idempotency_key: str | None,
         max_active: int | None = None,
+        trace_context: str | None = None,
     ) -> tuple[Job, bool, bool]: ...
+
+    def queue_stats(self) -> list[tuple[str, int, float]]: ...
 
     def active_count(self, client_id: str) -> int: ...
 
@@ -158,6 +161,7 @@ class MemoryJobStore:
         plan: dict[str, Any],
         idempotency_key: str | None,
         max_active: int | None = None,
+        trace_context: str | None = None,
     ) -> tuple[Job, bool, bool]:
         with self._lock:
             if idempotency_key is not None:
@@ -186,6 +190,7 @@ class MemoryJobStore:
                 state="queued",
                 created_at=now,
                 updated_at=now,
+                trace_context=trace_context,
             )
             self._jobs[job.id] = job
             self._chunks[job.id] = []
@@ -195,6 +200,17 @@ class MemoryJobStore:
     def active_count(self, client_id: str) -> int:
         with self._lock:
             return sum(1 for j in self._jobs.values() if j.client_id == client_id and j.active)
+
+    def queue_stats(self) -> list[tuple[str, int, float]]:
+        now = self.clock()
+        with self._lock:
+            queued = [j for j in self._jobs.values() if j.state == "queued"]
+        stats: dict[str, tuple[int, float]] = {}
+        for job in queued:
+            depth, oldest = stats.get(job.queue, (0, 0.0))
+            age = max(0.0, (now - job.created_at).total_seconds())
+            stats[job.queue] = (depth + 1, max(oldest, age))
+        return [(queue, depth, oldest) for queue, (depth, oldest) in sorted(stats.items())]
 
     def get(self, job_id: str, client_id: str | None = None) -> Job | None:
         with self._lock:
@@ -446,7 +462,7 @@ class MemoryJobStore:
 JOB_COLUMNS = (
     "id, kind, queue, client_id, idempotency_key, request, request_sha256, plan, state,"
     " progress, result, error, version, attempts, claimed_by, lease_until,"
-    " cancel_requested_at, created_at, updated_at, started_at, finished_at"
+    " cancel_requested_at, created_at, updated_at, started_at, finished_at, trace_context"
 )
 CHUNK_COLUMNS = (
     "id, job_id, seq, kind, label, interval_start, interval_end, tiles, state, attempts,"
@@ -483,6 +499,7 @@ def _job(row: Row[Any]) -> Job:
         cancel_requested_at=row.cancel_requested_at,
         created_at=row.created_at,
         updated_at=row.updated_at,
+        trace_context=getattr(row, "trace_context", None),
         started_at=row.started_at,
         finished_at=row.finished_at,
     )
@@ -542,6 +559,7 @@ class PostgresJobStore:
         plan: dict[str, Any],
         idempotency_key: str | None,
         max_active: int | None = None,
+        trace_context: str | None = None,
     ) -> tuple[Job, bool, bool]:
         with self.engine.begin() as connection:
             # One transaction, the client's rows locked: a concurrent identical request from
@@ -583,8 +601,9 @@ class PostgresJobStore:
             row = connection.execute(
                 text(
                     "INSERT INTO app.analysis_job(kind, queue, client_id, idempotency_key,"
-                    " request, request_sha256, plan) VALUES (:kind, :queue, :client, :key,"
-                    " CAST(:request AS jsonb), :digest, CAST(:plan AS jsonb))"
+                    " request, request_sha256, plan, trace_context) VALUES (:kind, :queue,"
+                    " :client, :key, CAST(:request AS jsonb), :digest, CAST(:plan AS jsonb),"
+                    " :trace)"
                     f" RETURNING {JOB_COLUMNS}"
                 ),
                 {
@@ -595,11 +614,23 @@ class PostgresJobStore:
                     "request": _json(request),
                     "digest": request_sha256,
                     "plan": _json(plan),
+                    "trace": trace_context,
                 },
             ).one()
             job = _job(row)
             self._emit(connection, job.id, "created", {"state": "queued"})
         return job, True, False
+
+    def queue_stats(self) -> list[tuple[str, int, float]]:
+        with self.engine.connect() as connection:
+            rows = connection.execute(
+                text(
+                    "SELECT queue, count(*), coalesce(max(extract(epoch from"
+                    " (clock_timestamp() - created_at))), 0) FROM app.analysis_job"
+                    " WHERE state = 'queued' GROUP BY queue ORDER BY queue"
+                )
+            ).all()
+        return [(str(q), int(d), float(a)) for q, d, a in rows]
 
     def active_count(self, client_id: str) -> int:
         with self.engine.connect() as connection:

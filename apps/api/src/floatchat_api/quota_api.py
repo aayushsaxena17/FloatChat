@@ -8,6 +8,7 @@ policy with :func:`policy_for` for the date-range, area, concurrency and token-d
 """
 
 import logging
+import time
 from collections.abc import Callable
 from threading import RLock
 from typing import Any
@@ -30,6 +31,7 @@ from floatchat_core.quota import (
     Verdict,
     resolve_policy,
 )
+from floatchat_core.telemetry import meters
 
 from floatchat_api.auth_api import is_public
 from floatchat_api.correlation import CORRELATION_HEADER, correlation_id
@@ -177,6 +179,8 @@ def install_quotas(app: FastAPI, runtime: QuotaRuntime) -> None:
         verdict = runtime.limiter().check(key, limit, settings.window_seconds)
         headers = rate_limit_headers(verdict)
         if not verdict.allowed:
+            meters.quota_rejection("requests_per_minute")
+            meters.http_request(kind, 429, 0.0)
             if account is not None:
                 runtime.usage().count(account, kind, requests=1, rejected=1)
             identifier = getattr(request.state, "correlation_id", None) or correlation_id(request)
@@ -190,7 +194,11 @@ def install_quotas(app: FastAPI, runtime: QuotaRuntime) -> None:
                 status_code=error.status,
                 headers={CORRELATION_HEADER: identifier, **headers},
             )
+        started = time.monotonic()
         response: Response = await call_next(request)
+        meters.http_request(kind, response.status_code, time.monotonic() - started)
+        if response.status_code == 429:
+            meters.quota_rejection("route")
         if account is not None:
             rejected = 1 if response.status_code == 429 else 0
             runtime.usage().count(account, kind, requests=1, rejected=rejected)

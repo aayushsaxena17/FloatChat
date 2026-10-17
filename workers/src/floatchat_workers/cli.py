@@ -3,11 +3,13 @@
 import argparse
 import hashlib
 import json
+import os
 import time
 import uuid
 from pathlib import Path
 from typing import Any, cast
 
+from floatchat_core import telemetry
 from floatchat_core.ingestion import gdac
 from floatchat_core.ingestion.controller import ControlStore, Supervisor
 from floatchat_core.ingestion.numeric import Rejection
@@ -199,6 +201,8 @@ def parser() -> argparse.ArgumentParser:
 def main(arguments: list[str] | None = None) -> int:
     args = parser().parse_args(arguments)
     repository = None
+    # Stage 7 (ADR-0090): one tracer and meter provider per worker process.
+    telemetry.configure(os.environ.get("OTEL_SERVICE_NAME", f"floatchat-{args.command}"))
     try:
         if args.command == "schedule":
             # Cron/systemd timer entrypoint; scheduled_admission loads its own configuration.

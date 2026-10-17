@@ -1,0 +1,13 @@
+# Stage 7 (ADR-0090): the dev stack's Prometheus. Metrics arrive through the OTLP receiver
+# (--web.enable-otlp-receiver); nothing is scraped. The service name becomes a label.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+otlp:
+  promote_resource_attributes:
+    - service.name
+    - service.instance.id
+  translation_strategy: UnderscoreEscapingWithSuffixes
+rule_files:
+  - /etc/prometheus/alerts.yml
+scrape_configs: []

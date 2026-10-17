@@ -31,6 +31,7 @@ from floatchat_core.jobs.model import (
 from floatchat_core.jobs.store import JobStore, PostgresJobStore, validate_job_id
 from floatchat_core.query.errors import QueryError
 from floatchat_core.query.geography import resolve_geography
+from floatchat_core.telemetry import current_traceparent
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
@@ -319,6 +320,7 @@ def install_jobs(app: FastAPI, runtime: JobsRuntime, quotas: QuotaRuntime | None
                 plan=plan.canonical(),
                 idempotency_key=export.idempotency_key,
                 max_active=policy.concurrent_jobs,
+                trace_context=current_traceparent(),
             )
         )
         log.info(

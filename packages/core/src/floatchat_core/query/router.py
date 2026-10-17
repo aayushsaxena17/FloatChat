@@ -20,6 +20,7 @@ from sqlalchemy.sql import Select
 
 from ..ingestion.numeric import Rejection
 from ..ingestion.planning import Interval
+from ..telemetry import meters
 from . import chart, compile_duckdb, compile_sql, provenance
 from .cache import PartCache
 from .catalogue import Coverage, EnvironmentInfo, QueryCatalogue, translate_error
@@ -560,6 +561,7 @@ class QueryService:
             result, transformation = self._aggregate_operation(plan, geography, coverage, execution)
         execution["elapsed_ms"] = round((time.monotonic() - started) * 1000, 1)
         execution["rows"] = len(result.rows)
+        meters.query_route(str(execution.get("source") or "unknown"))
         chart_spec = chart.compile_chart(plan, result, self.limits, transformation)
         record = provenance.build(
             plan=plan,
