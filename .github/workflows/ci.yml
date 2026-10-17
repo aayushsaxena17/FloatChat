@@ -113,6 +113,8 @@ jobs:
       - run: uv run --all-packages --frozen python scripts/export_openapi.py --check
       # Scanner/hook regression tests run with the push-only security workflow.
       - run: uv run --all-packages --frozen python -m pytest -m 'not integration' --ignore=tests/test_security.py
+      - name: Security test suite (Stage 7)
+        run: uv run --all-packages --frozen python -m pytest tests/stage7/security -q
   web:
     name: web
     runs-on: ubuntu-24.04
@@ -138,6 +140,40 @@ jobs:
       - uses: actions/checkout@v4
       - run: python -m scripts.dev build
       - run: docker build --target build -f infra/docker/web.Dockerfile .
+      # Stage 7 (ADR-0089): vulnerability scan of the built images (fixed CRITICAL and HIGH
+      # fail; accepted findings live in .trivyignore.yaml with an expiry) and CycloneDX SBOMs.
+      - run: docker build -t floatchat-api:local -f infra/docker/api.Dockerfile --target runtime .
+      - run: docker build -t floatchat-web:local -f infra/docker/web.Dockerfile --target build .
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: floatchat-api:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore.yaml
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: floatchat-web:local
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          trivyignores: .trivyignore.yaml
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: floatchat-api:local
+          format: cyclonedx
+          output: sbom-api.cdx.json
+      - uses: aquasecurity/trivy-action@0.33.1
+        with:
+          image-ref: floatchat-web:local
+          format: cyclonedx
+          output: sbom-web.cdx.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sbom
+          path: |
+            sbom-api.cdx.json
+            sbom-web.cdx.json
   integration:
     name: integration
     runs-on: ubuntu-24.04

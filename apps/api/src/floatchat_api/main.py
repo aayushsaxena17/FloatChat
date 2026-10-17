@@ -24,6 +24,7 @@ from floatchat_api.health import Check, dependency_checks, ready
 from floatchat_api.jobs_api import JobsRuntime, install_jobs
 from floatchat_api.query_api import QueryRuntime, install
 from floatchat_api.quota_api import QuotaRuntime, install_quotas
+from floatchat_api.security_api import SecuritySettings, install_security
 
 API_VERSION = "0.6.0"
 
@@ -41,6 +42,7 @@ def create_app(
     auth_runtime: AuthRuntime | None = None,
     quota_runtime: QuotaRuntime | None = None,
     admin_store: AdminStore | None = None,
+    security: SecuritySettings | None = None,
 ) -> FastAPI:
     runtime = QueryRuntime(service=query_service)
     auth = auth_runtime or AuthRuntime(authenticator=authenticator)
@@ -80,6 +82,7 @@ def create_app(
     install_forecasts(app, forecasts, quotas)
     install_admin(app, admin)
     secure_openapi(app)
+    install_security(app, security)
     telemetry.instrument_fastapi(app)
     _configure_logging()
 

@@ -37,3 +37,9 @@ secrets-current:
 	python3 scripts/security/scan.py current
 secrets-history:
 	python3 scripts/security/scan.py history
+sbom:
+	docker build -t floatchat-api:local -f infra/docker/api.Dockerfile --target runtime .
+	docker build -t floatchat-web:local -f infra/docker/web.Dockerfile --target build .
+	sh scripts/security/sbom.sh
+security-tests:
+	uv run --all-packages --frozen python -m pytest tests/stage7/security -q
