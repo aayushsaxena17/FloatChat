@@ -924,8 +924,16 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
       `plan_invalid`/`payload_too_large` envelopes reused, `--no-emit-workspace`, Trivy in the
       docker job, `TRUSTED_PROXY_HOPS`, Prometheus naming and resource labels, Jaeger
       `max-traces`, and an early memory measurement.
-- [ ] Migration 0021: accounts, usage, account scoping, trace context.
-- [ ] W1 auth core and `/v1/auth/*`; W2 account scoping and script tokens.
+- [x] Migration 0021: accounts, audit events, usage, ledger account, trace context (2026-10-17).
+- [x] W1 auth core (`floatchat_core.auth`, `/v1/auth/config`, `/v1/auth/me`, bearer middleware,
+      OpenAPI security scheme) and W2 account scoping of chat, jobs and forecasts; Dex in the dev
+      stack (its access token verified to be an RS256 JWT with `aud` = client id). Web login,
+      guards, account menu, admin gate, Playwright sign-in helper (W6 except the admin pages).
+- [ ] W2 remainder: `scripts/dev_token.py` and `FLOATCHAT_API_TOKEN` in `eval/forecast/harness.py`,
+      `scripts/stage5_report.py`, `scripts/integration.py` (they still send the old header).
+- [ ] Rebuild the dev stack and verify: migration 0021 applied, `/v1/auth/config` names the
+      owner's Auth0 tenant (values saved 2026-10-16; discovery and JWKS checked from this host),
+      the login redirect reaches Auth0 without a callback mismatch, the Dex flow end to end.
 - [ ] W3 quotas (429 with `Retry-After`, 422 for shape limits), usage accounting.
 - [ ] W5 OpenTelemetry, Jaeger and Prometheus in the dev stack, alert rules.
 - [ ] W6 web login, guards, admin pages, Playwright login helper.
