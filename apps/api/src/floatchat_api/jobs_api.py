@@ -1,7 +1,7 @@
 """Stage 5 job endpoints (PRD section 13; ADR-0079, ADR-0081).
 
 ``POST /v1/exports`` creates (or attaches to) an export job and answers 202; the job routes
-are scoped to the ``X-FloatChat-Client`` identifier; ``GET /v1/jobs/{id}/events`` streams the
+are scoped to the caller's account (Stage 7); ``GET /v1/jobs/{id}/events`` streams the
 job's progress events as SSE with ``id:`` lines and ``Last-Event-ID`` resume; artefacts are
 downloaded through the API with a short-lived signed token (the browser never reaches the
 object store).
@@ -18,7 +18,7 @@ import boto3
 from botocore.config import Config
 from fastapi import APIRouter, FastAPI, Header, Query, Request
 from fastapi.responses import StreamingResponse
-from floatchat_core.chat.store import app_engine_from_url, validate_client
+from floatchat_core.chat.store import app_engine_from_url
 from floatchat_core.config import Settings
 from floatchat_core.jobs.artefacts import download_path, sign, verify
 from floatchat_core.jobs.model import (
@@ -34,10 +34,10 @@ from floatchat_core.query.geography import resolve_geography
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
+from floatchat_api.auth_api import principal
 from floatchat_api.query_api import ERRORS, correlation_id
 
 log = logging.getLogger("floatchat.api.jobs")
-CLIENT_HEADER = "X-FloatChat-Client"
 IDEMPOTENCY_HEADER = "Idempotency-Key"
 HEARTBEAT_SECONDS = 15.0
 POLL_SECONDS = 1.0
@@ -295,10 +295,9 @@ def install_jobs(app: FastAPI, runtime: JobsRuntime) -> None:
     async def create_export(
         request: Request,
         body: ExportRequestBody,
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
         idempotency_key: str | None = Header(default=None, alias=IDEMPOTENCY_HEADER),
     ) -> Any:
-        client = validate_client(x_floatchat_client)
+        client = principal(request).account_id
         payload = body.model_dump(exclude_none=True)
         key = payload.pop("idempotency_key", None) or idempotency_key
         if key is not None:
@@ -330,20 +329,17 @@ def install_jobs(app: FastAPI, runtime: JobsRuntime) -> None:
 
     @router.get("/jobs", response_model=JobList, response_model_exclude_unset=True)
     async def list_jobs(
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
+        request: Request,
         limit: int = Query(default=50, ge=1, le=200),
     ) -> Any:
-        client = validate_client(x_floatchat_client)
+        client = principal(request).account_id
         store = await run_in_threadpool(runtime.store)
         rows = await run_in_threadpool(store.list_for, client, limit)
         return {"jobs": [row.as_dict() for row in rows]}
 
     @router.get("/jobs/{job_id}", response_model=JobDetail, response_model_exclude_unset=True)
-    async def job_detail(
-        job_id: str,
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
-    ) -> Any:
-        client = validate_client(x_floatchat_client)
+    async def job_detail(job_id: str, request: Request) -> Any:
+        client = principal(request).account_id
         identifier = validate_job_id(job_id)
         store = await run_in_threadpool(runtime.store)
         job = await run_in_threadpool(store.get, identifier, client)
@@ -361,11 +357,10 @@ def install_jobs(app: FastAPI, runtime: JobsRuntime) -> None:
     async def job_events(
         job_id: str,
         request: Request,
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
         last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
         after: int = Query(default=0, ge=0),
     ) -> Any:
-        client = validate_client(x_floatchat_client)
+        client = principal(request).account_id
         identifier = validate_job_id(job_id)
         store = await run_in_threadpool(runtime.store)
         job = await run_in_threadpool(store.get, identifier, client)
@@ -385,10 +380,10 @@ def install_jobs(app: FastAPI, runtime: JobsRuntime) -> None:
     )
     async def cancel_job(
         job_id: str,
+        request: Request,
         body: CancelBody | None = None,
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
     ) -> Any:
-        client = validate_client(x_floatchat_client)
+        client = principal(request).account_id
         identifier = validate_job_id(job_id)
         store = await run_in_threadpool(runtime.store)
         version = None if body is None else body.version

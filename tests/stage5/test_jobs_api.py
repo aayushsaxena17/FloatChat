@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 from floatchat_api.jobs_api import JobsRuntime, event_stream
 from floatchat_api.main import create_app
+from floatchat_core.auth.testing import FakeIssuer
 from floatchat_core.jobs.artefacts import sign, verify
 from floatchat_core.jobs.model import JobLimits
 from floatchat_core.jobs.store import MemoryJobStore
@@ -19,7 +20,9 @@ from test_api import FakeService  # noqa: E402  (the Stage 2 query-service doubl
 
 KEY = "k" * 32
 NOW = datetime(2026, 10, 16, 12, tzinfo=UTC)
-HEADERS = {"X-FloatChat-Client": "browser-1"}
+ISSUER = FakeIssuer()
+HEADERS = ISSUER.headers("browser-1")
+OTHER = ISSUER.headers("browser-2")
 REQUEST: dict[str, Any] = {
     "time_range": {"start": "2015-04-01T00:00:00Z", "end": "2025-04-01T00:00:00Z"},
     "geography": {"kind": "named_region", "value": "Arabian Sea"},
@@ -74,7 +77,10 @@ def client(store: MemoryJobStore, storage: FakeStorage) -> TestClient:
         "S", (), {"object_storage_bucket": "floatchat-dev", "artefact_signing_key": None}
     )()
     return TestClient(
-        create_app(query_service=FakeService(), jobs_runtime=runtime), raise_server_exceptions=False
+        create_app(
+            query_service=FakeService(), jobs_runtime=runtime, authenticator=ISSUER.authenticator()
+        ),
+        raise_server_exceptions=False,
     )
 
 
@@ -92,11 +98,11 @@ def test_create_lists_and_reads_a_job_scoped_to_the_client(client: TestClient) -
     detail = client.get(f"/v1/jobs/{job['id']}", headers=HEADERS).json()
     assert detail["job"]["id"] == job["id"] and detail["chunks"] == [] and detail["artefacts"] == []
     # Another client sees neither the list entry nor the detail.
-    other = {"X-FloatChat-Client": "browser-2"}
+    other = OTHER
     assert client.get("/v1/jobs", headers=other).json()["jobs"] == []
     missing = client.get(f"/v1/jobs/{job['id']}", headers=other)
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "job_not_found"
-    assert client.get("/v1/jobs").json()["error"]["code"] == "client_required"
+    assert client.get("/v1/jobs").json()["error"]["code"] == "unauthenticated"
 
 
 def test_identical_request_attaches_and_the_idempotency_key_is_honoured(client: TestClient) -> None:

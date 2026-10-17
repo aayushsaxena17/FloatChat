@@ -9,6 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 from floatchat_api.jobs_api import JobsRuntime
 from floatchat_api.main import create_app
+from floatchat_core.auth.testing import FakeIssuer
 from floatchat_core.forecast.model import BOUNDARY_TEXT
 from floatchat_core.forecast.store import MemoryForecastStore
 from floatchat_core.jobs.model import JobLimits
@@ -18,7 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stage2"))
 from test_api import FakeService  # noqa: E402
 
 NOW = datetime(2026, 10, 16, 12, tzinfo=UTC)
-HEADERS = {"X-FloatChat-Client": "browser-1"}
+ISSUER = FakeIssuer()
+HEADERS = ISSUER.headers("browser-1")
+OTHER = ISSUER.headers("browser-2")
 REQUEST: dict[str, Any] = {
     "variable": "temperature",
     "geography": {"kind": "named_region", "value": "Arabian Sea"},
@@ -37,7 +40,12 @@ def client(stores) -> TestClient:
     jobs, forecasts = stores
     runtime = JobsRuntime(store=jobs, limits=JobLimits(), signing_key="k" * 32, clock=lambda: NOW)
     return TestClient(
-        create_app(query_service=FakeService(), jobs_runtime=runtime, forecast_store=forecasts),
+        create_app(
+            query_service=FakeService(),
+            jobs_runtime=runtime,
+            forecast_store=forecasts,
+            authenticator=ISSUER.authenticator(),
+        ),
         raise_server_exceptions=False,
     )
 
@@ -81,13 +89,14 @@ def test_invalid_forecast_requests_are_rejected(client) -> None:
         headers=HEADERS,
     )
     assert bbox.status_code == 422 and bbox.json()["error"]["code"] == "plan_invalid"
-    assert client.post("/v1/forecasts", json=REQUEST).json()["error"]["code"] == "client_required"
+    assert client.post("/v1/forecasts", json=REQUEST).json()["error"]["code"] == "unauthenticated"
 
 
 def test_listing_and_detail_are_scoped_and_carry_the_boundary_text(client, stores) -> None:
     jobs, forecasts = stores
     created = client.post("/v1/forecasts", json=REQUEST, headers=HEADERS).json()
-    run = forecasts.create_run(created["definition"]["id"], "browser-1", created["job"]["id"], 3)
+    account = client.get("/v1/auth/me", headers=HEADERS).json()["account_id"]
+    run = forecasts.create_run(created["definition"]["id"], account, created["job"]["id"], 3)
     forecasts.update_run(
         run.id,
         status="published",
@@ -113,7 +122,7 @@ def test_listing_and_detail_are_scoped_and_carry_the_boundary_text(client, store
         detail["boundary"] == BOUNDARY_TEXT
         and "not a physics-based" in detail["run"]["limitations"]
     )
-    other = {"X-FloatChat-Client": "browser-2"}
+    other = OTHER
     assert client.get("/v1/forecasts", headers=other).json()["forecasts"] == []
     missing = client.get(f"/v1/forecasts/{run.id}", headers=other)
     assert missing.status_code == 404 and missing.json()["error"]["code"] == "forecast_not_found"

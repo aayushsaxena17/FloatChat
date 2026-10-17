@@ -114,6 +114,14 @@ services:
       LLM_DAILY_TOKEN_CAP: ${LLM_DAILY_TOKEN_CAP:-2000000}
       # Stage 5 (ADR-0079): export download tokens are signed with this local secret.
       ARTEFACT_SIGNING_KEY: ${ARTEFACT_SIGNING_KEY:?Local signing key required}
+      # Stage 7 (ADR-0087): the login provider. Empty values fall back to the local Dex issuer;
+      # the owner's provider replaces it by setting the three OIDC_* values and the bootstrap
+      # administrator email. None of these is a secret.
+      OIDC_ISSUER: ${OIDC_ISSUER:-http://localhost:5556/dex}
+      OIDC_AUDIENCE: ${OIDC_AUDIENCE:-floatchat-web}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-floatchat-web}
+      OIDC_URL_REWRITE: ${OIDC_URL_REWRITE:-http://localhost:5556/dex=>http://dex:5556/dex}
+      AUTH_BOOTSTRAP_ADMIN_EMAILS: ${AUTH_BOOTSTRAP_ADMIN_EMAILS:-admin@floatchat.local}
     volumes: [query_cache:/var/lib/floatchat/query-cache]
     ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
     depends_on:
@@ -197,6 +205,21 @@ services:
       - forecasts_export:/var/lib/floatchat/jobs-export
     depends_on: *worker-depends
     restart: unless-stopped
+  # Stage 7 (ADR-0087): the development OpenID Connect issuer (two static users, PKCE client
+  # floatchat-web, password grant for scripts). Browser-facing on 5556; the API reaches it as
+  # http://dex:5556/dex through OIDC_URL_REWRITE. Not used once the owner's provider is set.
+  dex:
+    image: ghcr.io/dexidp/dex:v2.45.1@sha256:8499afd690c437f52301efd2b05b2455da5bd2dfc20332cd697dc9937f808462
+    command: [dex, serve, /etc/dex/config.yaml]
+    mem_limit: 64m
+    volumes: [./dex/config.yaml:/etc/dex/config.yaml:ro]
+    ports: ["127.0.0.1:${DEX_PORT:-5556}:5556"]
+    healthcheck:
+      test: [CMD, wget, -q, -O, /dev/null, "http://127.0.0.1:5558/healthz"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
   web:
     build: { context: .., dockerfile: infra/docker/web.Dockerfile, target: development }
     environment:
@@ -204,6 +227,7 @@ services:
     ports: ["127.0.0.1:${WEB_PORT:-5173}:5173"]
     depends_on:
       api: { condition: service_healthy }
+      dex: { condition: service_healthy }
     healthcheck:
       test: [CMD, node, -e, "fetch('http://127.0.0.1:5173').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 2s

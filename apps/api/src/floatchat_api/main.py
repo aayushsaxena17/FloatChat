@@ -5,6 +5,7 @@ from datetime import datetime
 
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
+from floatchat_core.auth import Authenticator
 from floatchat_core.chat.pipeline import ChatService
 from floatchat_core.chat.store import ConversationStore
 from floatchat_core.config import Settings
@@ -12,13 +13,14 @@ from floatchat_core.forecast.store import ForecastStore
 from floatchat_core.jobs.store import JobStore
 from floatchat_core.query.router import QueryService
 
+from floatchat_api.auth_api import AuthRuntime, install_auth, secure_openapi
 from floatchat_api.chat_api import ChatRuntime, install_chat
 from floatchat_api.forecast_api import ForecastRuntime, install_forecasts
 from floatchat_api.health import Check, dependency_checks, ready
 from floatchat_api.jobs_api import JobsRuntime, install_jobs
 from floatchat_api.query_api import QueryRuntime, install
 
-API_VERSION = "0.5.0"
+API_VERSION = "0.6.0"
 
 
 def create_app(
@@ -30,8 +32,11 @@ def create_app(
     jobs_store: JobStore | None = None,
     jobs_runtime: JobsRuntime | None = None,
     forecast_store: ForecastStore | None = None,
+    authenticator: Authenticator | None = None,
+    auth_runtime: AuthRuntime | None = None,
 ) -> FastAPI:
     runtime = QueryRuntime(service=query_service)
+    auth = auth_runtime or AuthRuntime(authenticator=authenticator)
     chat_runtime = ChatRuntime(runtime, service=chat_service, store=chat_store)
     jobs = jobs_runtime or JobsRuntime(store=jobs_store)
     forecasts = ForecastRuntime(
@@ -51,13 +56,16 @@ def create_app(
         "plans compiled to parameterised SQL or bounded DuckDB (Stage 2) and a conversational "
         "assistant whose plans pass the same validator (Stage 4), and durable export jobs "
         "over historical ingestion runs (Stage 5) and backtested statistical forecasts "
-        "(Stage 6).",
+        "(Stage 6). Every route except the health probes, the login configuration and signed "
+        "downloads needs a bearer token from the configured OpenID Connect provider (Stage 7).",
         lifespan=lifespan,
     )
+    install_auth(app, auth)
     install(app, runtime)
     install_chat(app, chat_runtime)
     install_jobs(app, jobs)
     install_forecasts(app, forecasts)
+    secure_openapi(app)
     _configure_logging()
 
     @app.get("/v1/health/live")
@@ -69,6 +77,8 @@ def create_app(
         try:
             settings = Settings() if checks is None else None
             probes = dependency_checks(settings) if settings is not None else checks
+            if settings is not None and probes is not None:
+                probes = {**probes, "auth": auth.check}
             budget = (
                 timeout
                 if timeout is not None

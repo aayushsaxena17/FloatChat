@@ -21,6 +21,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auth Config */
+        get: operations["auth_config_v1_auth_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog/coverage": {
         parameters: {
             query?: never;
@@ -381,6 +415,19 @@ export interface components {
             state: string;
         } & {
             [key: string]: unknown;
+        };
+        /** AuthConfig */
+        AuthConfig: {
+            /** Audience */
+            audience?: string | null;
+            /** Client Id */
+            client_id?: string | null;
+            /** Configured */
+            configured: boolean;
+            /** Issuer */
+            issuer?: string | null;
+            /** Scopes */
+            scopes?: string[] | null;
         };
         /** Box */
         Box: {
@@ -1035,6 +1082,24 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Me */
+        Me: {
+            /** Account Id */
+            account_id: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /** Role */
+            role: string;
+            /** Subject */
+            subject: string;
+        };
         /** ProfileHeader */
         ProfileHeader: {
             /** Content Hash */
@@ -1384,6 +1449,46 @@ export interface operations {
             };
         };
     };
+    auth_config_v1_auth_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfig"];
+                };
+            };
+        };
+    };
+    me_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+        };
+    };
     catalog_coverage_v1_catalog_coverage_get: {
         parameters: {
             query?: {
@@ -1578,9 +1683,7 @@ export interface operations {
     list_conversations_v1_chat_conversations_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1672,9 +1775,7 @@ export interface operations {
     conversation_detail_v1_chat_conversations__conversation_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 conversation_id: string;
             };
@@ -1768,9 +1869,7 @@ export interface operations {
     post_message_v1_chat_messages_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1867,7 +1966,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-FloatChat-Client"?: string | null;
                 "Idempotency-Key"?: string | null;
             };
             path?: never;
@@ -2192,9 +2290,7 @@ export interface operations {
             query?: {
                 limit?: number;
             };
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2314,7 +2410,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-FloatChat-Client"?: string | null;
                 "Idempotency-Key"?: string | null;
             };
             path?: never;
@@ -2439,9 +2534,7 @@ export interface operations {
     forecast_detail_v1_forecasts__run_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 run_id: string;
             };
@@ -2606,9 +2699,7 @@ export interface operations {
             query?: {
                 limit?: number;
             };
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2727,9 +2818,7 @@ export interface operations {
     job_detail_v1_jobs__job_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 job_id: string;
             };
@@ -2850,9 +2939,7 @@ export interface operations {
     cancel_job_v1_jobs__job_id__cancel_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 job_id: string;
             };
@@ -2980,7 +3067,6 @@ export interface operations {
                 after?: number;
             };
             header?: {
-                "X-FloatChat-Client"?: string | null;
                 "Last-Event-ID"?: string | null;
             };
             path: {

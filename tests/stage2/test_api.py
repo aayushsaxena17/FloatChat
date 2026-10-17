@@ -14,9 +14,12 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from floatchat_api.main import create_app
+from floatchat_core.auth.testing import FakeIssuer
 from floatchat_core.query.errors import REGISTRY, Detail, QueryError
 from floatchat_core.query.limits import QueryLimits
 from floatchat_core.query.plan import BoundingBox, DepthRange, NamedRegion
+
+ISSUER = FakeIssuer()
 
 HEADER = "X-Correlation-ID"
 PROFILE_ID = "00000000-0000-4000-8000-000000000101"
@@ -207,7 +210,11 @@ def service() -> FakeService:
 @pytest.fixture
 def client(service: FakeService) -> TestClient:
     # Unhandled exceptions must come back as the 500 envelope, not be re-raised into the test.
-    return TestClient(create_app(query_service=service), raise_server_exceptions=False)
+    return TestClient(
+        create_app(query_service=service, authenticator=ISSUER.authenticator()),
+        raise_server_exceptions=False,
+        headers=ISSUER.headers(),
+    )
 
 
 def send(client: TestClient, method: str, path: str, **kwargs: Any) -> Any:
@@ -248,7 +255,10 @@ def test_health_endpoints_carry_the_correlation_id() -> None:
     async def usable() -> None:
         pass
 
-    client = TestClient(create_app(dict.fromkeys(["database"], usable)))
+    client = TestClient(
+        create_app(dict.fromkeys(["database"], usable), authenticator=ISSUER.authenticator()),
+        headers=ISSUER.headers(),
+    )
     for path in ("/v1/health/live", "/v1/health/ready"):
         response = client.get(path)
         assert response.status_code == 200
@@ -695,7 +705,11 @@ def unconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_without_a_query_database_the_catalogue_is_503(unconfigured: None) -> None:
-    client = TestClient(create_app(), raise_server_exceptions=False)
+    client = TestClient(
+        create_app(authenticator=ISSUER.authenticator()),
+        raise_server_exceptions=False,
+        headers=ISSUER.headers(),
+    )
     response = client.get("/v1/catalog/parameters", headers={HEADER: "trace-6"})
     error = error_of(response, 503, "service_unavailable")
     assert error["correlation_id"] == "trace-6"
@@ -712,7 +726,11 @@ def test_settings_without_query_database_url_is_503(
     monkeypatch.setenv("OBJECT_STORAGE_ENDPOINT", "http://localhost:9000")
     monkeypatch.setenv("OBJECT_STORAGE_ACCESS_KEY", "local-test")
     monkeypatch.setenv("OBJECT_STORAGE_SECRET_KEY", "local-test")
-    client = TestClient(create_app(), raise_server_exceptions=False)
+    client = TestClient(
+        create_app(authenticator=ISSUER.authenticator()),
+        raise_server_exceptions=False,
+        headers=ISSUER.headers(),
+    )
     error_of(client.get("/v1/catalog/parameters"), 503, "service_unavailable")
 
 
@@ -720,11 +738,16 @@ def test_health_works_while_the_query_service_is_unavailable(unconfigured: None)
     async def usable() -> None:
         pass
 
-    client = TestClient(create_app(dict.fromkeys(["database", "redis"], usable)))
+    client = TestClient(
+        create_app(
+            dict.fromkeys(["database", "redis"], usable), authenticator=ISSUER.authenticator()
+        ),
+        headers=ISSUER.headers(),
+    )
     assert client.get("/v1/health/live").json() == {"status": "ok"}
     assert client.get("/v1/health/ready").status_code == 200
     error_of(client.get("/v1/catalog/parameters"), 503, "service_unavailable")
     # With no configuration at all, liveness is still up and readiness reports unavailable.
-    bare = TestClient(create_app())
+    bare = TestClient(create_app(authenticator=ISSUER.authenticator()), headers=ISSUER.headers())
     assert bare.get("/v1/health/live").status_code == 200
     assert bare.get("/v1/health/ready").status_code == 503
