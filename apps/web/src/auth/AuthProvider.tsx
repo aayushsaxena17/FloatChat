@@ -82,6 +82,17 @@ function isCallback(): boolean {
   return params.has("state") && (params.has("code") || params.has("error"));
 }
 
+// The provider's answer is consumed once per page load: React StrictMode runs effects twice
+// in development, and the second run must not report "no matching state" for a code the
+// first run already exchanged.
+let callbackExchange: Promise<User | null> | null = null;
+
+function exchangeCallback(um: UserManager, url: string): Promise<User | null> {
+  if (callbackExchange === null)
+    callbackExchange = um.signinCallback(url).then((user) => user ?? null);
+  return callbackExchange;
+}
+
 function usable(user: User | null): user is User {
   return user !== null && !user.expired && Boolean(user.access_token);
 }
@@ -102,6 +113,11 @@ export function AuthProvider({
     session?.principal ?? null,
   );
   const [problem, setProblem] = useState<string | null>(null);
+  // Read before any child renders: the index route navigates away from "/" in the same
+  // commit, which would drop the provider's code and state from the address bar.
+  const [callbackUrl] = useState(() =>
+    typeof window !== "undefined" && isCallback() ? window.location.href : null,
+  );
   const manager = useRef<UserManager | null>(null);
 
   const adopt = useCallback(async (user: User | null) => {
@@ -168,21 +184,21 @@ export function AuthProvider({
         um.events.removeSilentRenewError(onUnloaded);
       };
       try {
-        if (isCallback()) {
-          const user = await um.signinCallback();
+        if (callbackUrl !== null) {
+          const user = await exchangeCallback(um, callbackUrl);
           const returnTo =
             typeof user?.state === "string" && user.state.startsWith("/")
               ? user.state
               : "/dashboard";
           window.history.replaceState(null, "", returnTo);
-          if (!disposed) await adopt(user ?? null);
+          if (!disposed) await adopt(user);
           return;
         }
         const user = await um.getUser();
         if (!disposed) await adopt(user);
       } catch (error) {
         if (disposed) return;
-        window.history.replaceState(null, "", window.location.pathname);
+        window.history.replaceState(null, "", "/login");
         setProblem(
           error instanceof Error && error.message
             ? `Sign-in did not complete: ${error.message}`
@@ -195,7 +211,7 @@ export function AuthProvider({
       disposed = true;
       detach?.();
     };
-  }, [adopt, session]);
+  }, [adopt, session, callbackUrl]);
 
   useEffect(
     () =>
