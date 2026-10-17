@@ -31,6 +31,14 @@ PATHS = {
     # Stage 6 (ADR-0085).
     "/v1/forecasts",
     "/v1/forecasts/{run_id}",
+    # Stage 7 (ADR-0087, ADR-0091).
+    "/v1/auth/config",
+    "/v1/auth/me",
+    "/v1/admin/accounts",
+    "/v1/admin/accounts/{account_id}",
+    "/v1/admin/usage",
+    "/v1/admin/ingestion/runs",
+    "/v1/admin/ingestion/runs/{run_id}",
 }
 FORBIDDEN = {"sql", "query_sql"}
 METHODS = {"get", "put", "post", "delete", "options", "head", "patch", "trace"}
@@ -63,6 +71,8 @@ def test_methods_are_the_planned_ones() -> None:
     assert operations.pop("/v1/exports") == {"post"}
     assert operations.pop("/v1/jobs/{job_id}/cancel") == {"post"}
     assert operations.pop("/v1/forecasts") == {"get", "post"}
+    # Stage 7 (ADR-0091): the one PATCH changes an account.
+    assert operations.pop("/v1/admin/accounts/{account_id}") == {"patch"}
     assert all(methods == {"get"} for methods in operations.values())
 
 

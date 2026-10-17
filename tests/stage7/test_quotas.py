@@ -128,7 +128,7 @@ def test_usage_counts_are_batched_per_account_day_and_class() -> None:
 def test_bounding_box_area_is_bounded_and_named_regions_are_not() -> None:
     plan = {
         "time_range": {"start": "2025-01-01T00:00:00Z", "end": "2025-02-01T00:00:00Z"},
-        "geography": {"kind": "bbox", "south": -40, "north": 30, "west": 20, "east": 120},
+        "geography": {"kind": "bbox", "south": -60, "north": 30, "west": -170, "east": 170},
         "variables": ["temperature"],
         "operation": {"kind": "profiles", "limit": 10},
     }
@@ -136,7 +136,7 @@ def test_bounding_box_area_is_bounded_and_named_regions_are_not() -> None:
         validate_plan(plan, QueryLimits())
     assert failure.value.code == "plan_invalid"
     assert [d.code for d in failure.value.details] == ["unbounded_request"]
-    validate_plan(plan, QueryLimits(area_deg2=10_000))
+    validate_plan(plan, QueryLimits(area_deg2=40_000))
     small = {**plan, "geography": {"kind": "bbox", "south": 0, "north": 10, "west": 60, "east": 70}}
     validate_plan(small, QueryLimits())
 
@@ -273,5 +273,5 @@ def test_date_range_and_area_quotas_keep_the_plan_invalid_envelope(issuer: FakeI
     error = response.json()["error"]
     assert error["code"] == "plan_invalid" and error["details"][0]["code"] == "unbounded_request"
     assert "Retry-After" not in response.headers
-    # The administrator's default box allowance is 10 000 square degrees.
+    # The administrator's default box allowance is the whole globe.
     assert client.post("/v1/query", json=plan, headers=issuer.headers("admin")).status_code == 200

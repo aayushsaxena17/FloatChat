@@ -55,8 +55,13 @@ STAGE5_APPLICATION_TABLES = frozenset(
 )
 # Stage 6 (ADR-0082): forecast definitions, model versions and runs.
 STAGE6_APPLICATION_TABLES = frozenset({"forecast_definition", "forecast_model", "forecast_run"})
+# Stage 7 (ADR-0087, ADR-0088): accounts, their audit trail and daily usage.
+STAGE7_APPLICATION_TABLES = frozenset({"account", "audit_event", "usage_daily"})
 APPLICATION_TABLES = (
-    STAGE4_APPLICATION_TABLES | STAGE5_APPLICATION_TABLES | STAGE6_APPLICATION_TABLES
+    STAGE4_APPLICATION_TABLES
+    | STAGE5_APPLICATION_TABLES
+    | STAGE6_APPLICATION_TABLES
+    | STAGE7_APPLICATION_TABLES
 )
 WITHHELD_TABLES = STAGE1_TABLES | STAGE2_READ_ONLY_TABLES
 

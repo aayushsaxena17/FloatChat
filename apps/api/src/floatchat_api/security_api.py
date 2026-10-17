@@ -65,7 +65,7 @@ class BodyCap:
         while True:
             message = await receive()
             if message["type"] != "http.request":
-                await self.app(scope, _replay([], message), send)
+                await self.app(scope, _replay([], message, receive), send)
                 return
             chunk = message.get("body", b"")
             received += len(chunk)
@@ -75,7 +75,7 @@ class BodyCap:
             chunks.append(chunk)
             if not message.get("more_body", False):
                 break
-        await self.app(scope, _replay(chunks, None), send)
+        await self.app(scope, _replay(chunks, None, receive), send)
 
     async def _reject(self, scope: Scope, send: Send) -> None:
         request = Request(scope)
@@ -93,8 +93,9 @@ async def _drain() -> Message:
     return {"type": "http.request", "body": b"", "more_body": False}
 
 
-def _replay(chunks: list[bytes], final: Message | None) -> Receive:
-    """A receive that hands the buffered body to the app once, then the final message."""
+def _replay(chunks: list[bytes], final: Message | None, upstream: Receive) -> Receive:
+    """A receive that hands the buffered body to the app once, then defers to the server
+    (so a streaming response still learns about a real disconnect)."""
     queue: list[Message] = []
     if chunks or final is None:
         queue.append({"type": "http.request", "body": b"".join(chunks), "more_body": False})
@@ -104,7 +105,7 @@ def _replay(chunks: list[bytes], final: Message | None) -> Receive:
     async def receive() -> Message:
         if queue:
             return queue.pop(0)
-        return {"type": "http.disconnect"}
+        return await upstream()
 
     return receive
 
