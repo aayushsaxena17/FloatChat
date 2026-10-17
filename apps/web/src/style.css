@@ -2944,3 +2944,109 @@ pre.json {
 .user-signout:hover {
   background: var(--surface-2);
 }
+
+/* ----- Admin (Stage 7) ----- */
+.stat-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+.stat {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.stat dt {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.stat dd {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--navy-900);
+}
+.field-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.account-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--border);
+}
+.account-row:first-child {
+  border-top: 0;
+}
+.account-row[data-disabled="true"] .account-name {
+  color: var(--text-secondary);
+}
+.account-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--navy-900);
+}
+.account-you {
+  font-weight: 400;
+  color: var(--text-secondary);
+}
+.account-meta {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.account-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.account-quotas {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.account-quotas .field span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-bottom: 4px;
+}
+.account-quotas .field-help,
+.account-quota-actions {
+  grid-column: 1 / -1;
+}
+.field-help {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.account-quota-actions {
+  display: flex;
+  gap: 8px;
+}
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.run-id {
+  margin-bottom: 12px;
+  color: var(--text-secondary);
+}

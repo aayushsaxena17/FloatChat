@@ -2,8 +2,6 @@ import { useLocation } from "react-router";
 
 export const STUBS: Record<string, { title: string; stage: string }> = {
   "/settings": { title: "Settings", stage: "Stage 7" },
-  "/admin/usage": { title: "Usage", stage: "Stage 7" },
-  "/admin/ingestion": { title: "Ingestion runs", stage: "Stage 7" },
 };
 
 /** PRD 14.1 routes that later stages deliver; each names its stage instead of pretending. */

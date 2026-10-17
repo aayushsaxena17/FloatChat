@@ -1,4 +1,6 @@
 import { Navigate, Route, Routes } from "react-router";
+import { IngestionPage } from "../admin/IngestionPage";
+import { UsagePage } from "../admin/UsagePage";
 import { LoginPage } from "../auth/LoginPage";
 import { RequireAdministrator, RequireAuth } from "../auth/RequireAuth";
 import { ChatPage } from "../chat/ChatPage";
@@ -98,6 +100,22 @@ export function AppRoutes() {
             <Guarded>
               <ForecastDetailPage />
             </Guarded>
+          }
+        />
+        <Route
+          path="/admin/usage"
+          element={
+            <Admin>
+              <UsagePage />
+            </Admin>
+          }
+        />
+        <Route
+          path="/admin/ingestion"
+          element={
+            <Admin>
+              <IngestionPage />
+            </Admin>
           }
         />
         {Object.keys(STUBS).map((path) => (
