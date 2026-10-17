@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { signIn } from "./auth";
 import type { ProfileResponse } from "../src/api/types";
 
 test("profile with bad salinity shows reasons instead of empty axes", async ({
@@ -17,7 +18,9 @@ test("profile with bad salinity shows reasons instead of empty axes", async ({
     }
     await route.fulfill({ response, json: profile });
   });
-  await page.goto(
+  await signIn(
+    page,
+    "researcher",
     "/explore/profiles?region=Arabian+Sea&start=2025-01-01&end=2025-02-01&qc=science_ready",
   );
   await page

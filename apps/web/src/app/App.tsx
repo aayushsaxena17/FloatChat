@@ -2,8 +2,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
 import { useState, type ReactNode } from "react";
 import { BrowserRouter } from "react-router";
+import { AuthProvider, type SessionOverride } from "../auth/AuthProvider";
 import { retryPolicy } from "../api/hooks";
-import { DatasetGuard } from "./DatasetGuard";
 import { ErrorBoundary } from "./ErrorBoundary";
 import {
   PERSIST_BUSTER,
@@ -60,9 +60,12 @@ function Providers({
 export function App({
   client,
   persist,
+  session,
 }: {
   client?: QueryClient;
   persist?: boolean;
+  /** Tests and previews pass a signed-in session instead of going through the provider. */
+  session?: SessionOverride;
 }) {
   const [queryClient] = useState(() => client ?? createQueryClient());
   return (
@@ -70,12 +73,13 @@ export function App({
       client={queryClient}
       persist={persist ?? (client === undefined && persistenceAvailable())}
     >
-      <DatasetGuard />
-      <BrowserRouter>
-        <ErrorBoundary>
-          <AppRoutes />
-        </ErrorBoundary>
-      </BrowserRouter>
+      <AuthProvider session={session}>
+        <BrowserRouter>
+          <ErrorBoundary>
+            <AppRoutes />
+          </ErrorBoundary>
+        </BrowserRouter>
+      </AuthProvider>
     </Providers>
   );
 }

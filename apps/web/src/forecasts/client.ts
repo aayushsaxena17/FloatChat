@@ -1,7 +1,7 @@
 // Forecast API client (Stage 6, ADR-0085): creation as a job, the run list and the run detail.
 import { ApiError, buildUrl, CORRELATION_HEADER } from "../api/client";
 import type { components } from "../api/schema";
-import { CLIENT_HEADER, clientId } from "../chat/client";
+import { authHeaders, notifyUnauthenticated } from "../auth/session";
 
 export type ForecastRunRecord = components["schemas"]["ForecastRunRecord"];
 export type ForecastDetail = components["schemas"]["ForecastDetail"];
@@ -11,11 +11,12 @@ export type ForecastDefinitionRecord =
   components["schemas"]["ForecastDefinitionRecord"];
 
 function headers(extra: Record<string, string> = {}): Record<string, string> {
-  return { Accept: "application/json", [CLIENT_HEADER]: clientId(), ...extra };
+  return { Accept: "application/json", ...authHeaders(), ...extra };
 }
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
+    if (response.status === 401) notifyUnauthenticated();
     const parsed: unknown = await response.json().catch(() => null);
     const envelope =
       parsed && typeof parsed === "object" && "error" in parsed

@@ -7,7 +7,11 @@ import {
   ListChecks,
   TrendingUp,
   ArrowUpRight,
+  Gauge,
+  Database,
 } from "lucide-react";
+import { useAuth } from "../auth/AuthProvider";
+import { UserMenu } from "../auth/UserMenu";
 import { WaveMark } from "../components/WaveMark";
 import { ReadinessStatus } from "./ReadinessStatus";
 
@@ -20,6 +24,11 @@ const LINKS = [
   ["/forecasts", "Forecasts", TrendingUp],
 ] as const;
 
+const ADMIN_LINKS = [
+  ["/admin/usage", "Usage", Gauge],
+  ["/admin/ingestion", "Ingestion", Database],
+] as const;
+
 /** Routes that fill the viewport like an app: their own scrolling, no page footer. */
 const APP_ROUTES = ["/chat"];
 /** Routes that lay out their own width, so the hero can run edge to edge. */
@@ -27,6 +36,12 @@ const WIDE_ROUTES = ["/dashboard"];
 
 export function Layout() {
   const { pathname } = useLocation();
+  const auth = useAuth();
+  const signedIn = auth.status === "authenticated";
+  const links = [
+    ...LINKS,
+    ...(auth.principal?.role === "administrator" ? ADMIN_LINKS : []),
+  ];
   const app = APP_ROUTES.some((route) => pathname.startsWith(route));
   const wide = WIDE_ROUTES.some((route) => pathname.startsWith(route));
   return (
@@ -41,15 +56,18 @@ export function Layout() {
           </span>
           FloatChat
         </NavLink>
-        <nav aria-label="Primary">
-          {LINKS.map(([path, label, Icon]) => (
-            <NavLink key={path} to={path}>
-              <Icon size={16} aria-hidden="true" />
-              {label}
-            </NavLink>
-          ))}
-        </nav>
+        {signedIn ? (
+          <nav aria-label="Primary">
+            {links.map(([path, label, Icon]) => (
+              <NavLink key={path} to={path}>
+                <Icon size={16} aria-hidden="true" />
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
         <ReadinessStatus />
+        <UserMenu />
       </header>
       <main id="main" tabIndex={-1} className={wide ? "main-wide" : undefined}>
         <Outlet />

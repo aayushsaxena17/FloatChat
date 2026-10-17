@@ -3,13 +3,19 @@ import { render } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import type { ReactNode } from "react";
 
-export function renderWithProviders(ui: ReactNode, path = "/") {
+export function renderWithProviders(
+  ui: ReactNode,
+  path = "/",
+  session: SessionOverride = SESSION,
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+      <AuthProvider session={session}>
+        <MemoryRouter initialEntries={[path]}>{ui}</MemoryRouter>
+      </AuthProvider>
     </QueryClientProvider>,
   );
 }
@@ -73,3 +79,5 @@ export function stubApi(
 }
 
 import { vi } from "vitest";
+import { AuthProvider, type SessionOverride } from "../auth/AuthProvider";
+import { SESSION } from "./auth";

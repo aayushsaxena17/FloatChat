@@ -253,7 +253,7 @@ describe("Jobs", () => {
       format: "csv",
     });
     const headers = (call?.[1]?.headers ?? {}) as Record<string, string>;
-    expect(headers["X-FloatChat-Client"]).toMatch(/^[A-Za-z0-9._:-]{1,64}$/);
+    expect(headers.Authorization).toBe("Bearer test-token");
   });
 
   it("parses event blocks with their ids and skips keep-alive comments", () => {
