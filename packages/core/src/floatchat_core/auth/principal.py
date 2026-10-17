@@ -1,6 +1,7 @@
 """The authenticated caller as the routes see it (ADR-0087)."""
 
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 ROLES = ("researcher", "administrator")
@@ -16,6 +17,7 @@ class Principal:
     email: str | None = None
     email_verified: bool = False
     display_name: str | None = None
+    quota_overrides: Mapping[str, Any] = field(default_factory=dict)
 
     @property
     def administrator(self) -> bool:

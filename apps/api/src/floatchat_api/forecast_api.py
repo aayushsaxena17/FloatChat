@@ -27,6 +27,7 @@ from starlette.concurrency import run_in_threadpool
 
 from floatchat_api.auth_api import principal
 from floatchat_api.jobs_api import IDEMPOTENCY_HEADER, JOB_ERRORS, JobsRuntime
+from floatchat_api.quota_api import QuotaRuntime, policy_for
 
 
 class _Loose(BaseModel):
@@ -149,7 +150,9 @@ class ForecastRuntime:
             return self._store
 
 
-def install_forecasts(app: FastAPI, runtime: ForecastRuntime) -> None:
+def install_forecasts(
+    app: FastAPI, runtime: ForecastRuntime, quotas: QuotaRuntime | None = None
+) -> None:
     router = APIRouter(prefix="/v1", responses=JOB_ERRORS)
 
     @router.post(
@@ -193,6 +196,7 @@ def install_forecasts(app: FastAPI, runtime: ForecastRuntime) -> None:
                 request_sha256=definition_sha256(canonical),
                 plan=canonical,
                 idempotency_key=forecast.idempotency_key,
+                max_active=policy_for(request, quotas).concurrent_jobs,
             )
         )
         return {

@@ -35,7 +35,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from floatchat_api.auth_api import principal
-from floatchat_api.query_api import ERRORS, correlation_id
+from floatchat_api.correlation import correlation_id
+from floatchat_api.query_api import ERRORS
+from floatchat_api.quota_api import QuotaRuntime, policy_for
 
 log = logging.getLogger("floatchat.api.jobs")
 IDEMPOTENCY_HEADER = "Idempotency-Key"
@@ -278,7 +280,7 @@ def event_stream(
         sleep(poll)
 
 
-def install_jobs(app: FastAPI, runtime: JobsRuntime) -> None:
+def install_jobs(app: FastAPI, runtime: JobsRuntime, quotas: QuotaRuntime | None = None) -> None:
     router = APIRouter(prefix="/v1", responses=JOB_ERRORS)
 
     def _artefacts(store: JobStore, job_id: str) -> list[dict[str, Any]]:
@@ -303,7 +305,8 @@ def install_jobs(app: FastAPI, runtime: JobsRuntime) -> None:
         if key is not None:
             payload["idempotency_key"] = key
         export = parse_export_request(payload)
-        plan = plan_for(export, runtime.limits)
+        policy = policy_for(request, quotas)
+        plan = plan_for(export, runtime.limits, area_deg2=policy.area_deg2)
         resolve_geography(plan.geography)  # unknown_region before any row is written
         store = await run_in_threadpool(runtime.store)
         job, created, attached = await run_in_threadpool(
@@ -315,6 +318,7 @@ def install_jobs(app: FastAPI, runtime: JobsRuntime) -> None:
                 request_sha256=export.sha256(),
                 plan=plan.canonical(),
                 idempotency_key=export.idempotency_key,
+                max_active=policy.concurrent_jobs,
             )
         )
         log.info(

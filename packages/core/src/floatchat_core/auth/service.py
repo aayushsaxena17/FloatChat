@@ -75,6 +75,7 @@ class Authenticator:
             account.email,
             account.email_verified,
             account.display_name,
+            dict(account.quota_overrides or {}),
         )
         self._remember((issuer, subject), principal)
         return principal

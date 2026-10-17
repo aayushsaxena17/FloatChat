@@ -4,7 +4,7 @@ Every error that can reach a client carries one of these codes; messages are fix
 built from plan field names, never from request values, SQL, object keys or exception text.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -92,7 +92,12 @@ class QueryError(Exception):
     """A client-visible failure with a registered code; safe to serialize as is."""
 
     def __init__(
-        self, code: str, details: Sequence[Detail] = (), message: str | None = None
+        self,
+        code: str,
+        details: Sequence[Detail] = (),
+        message: str | None = None,
+        *,
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         if code not in REGISTRY:
             raise ValueError("unregistered error code")
@@ -100,6 +105,8 @@ class QueryError(Exception):
         self.code = code
         self.details = tuple(details)
         self.message = message
+        # Stage 7 (ADR-0088): quota rejections carry Retry-After and the rate-limit headers.
+        self.headers: dict[str, str] = dict(headers or {})
 
     @property
     def status(self) -> int:

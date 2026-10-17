@@ -28,6 +28,19 @@ class ChunkSpec(Protocol):
     tiles: list[list[int]]
 
 
+CONCURRENCY_RETRY_SECONDS = 60
+
+
+def concurrency_exceeded(max_active: int) -> QueryError:
+    """Stage 7 (ADR-0088): the account already has its allowance of jobs in flight."""
+    return QueryError(
+        "quota_exceeded",
+        message=f"You already have {max_active} jobs running or queued. Wait for one to finish "
+        "or cancel one, then try again.",
+        headers={"Retry-After": str(CONCURRENCY_RETRY_SECONDS)},
+    )
+
+
 class JobStore(Protocol):
     def create(
         self,
@@ -39,7 +52,10 @@ class JobStore(Protocol):
         request_sha256: str,
         plan: dict[str, Any],
         idempotency_key: str | None,
+        max_active: int | None = None,
     ) -> tuple[Job, bool, bool]: ...
+
+    def active_count(self, client_id: str) -> int: ...
 
     def get(self, job_id: str, client_id: str | None = None) -> Job | None: ...
 
@@ -141,6 +157,7 @@ class MemoryJobStore:
         request_sha256: str,
         plan: dict[str, Any],
         idempotency_key: str | None,
+        max_active: int | None = None,
     ) -> tuple[Job, bool, bool]:
         with self._lock:
             if idempotency_key is not None:
@@ -154,6 +171,8 @@ class MemoryJobStore:
                     and job.active
                 ):
                     return job, False, True
+            if max_active is not None and self.active_count(client_id) >= max_active:
+                raise concurrency_exceeded(max_active)
             now = self.clock()
             job = Job(
                 id=str(uuid.uuid4()),
@@ -172,6 +191,10 @@ class MemoryJobStore:
             self._chunks[job.id] = []
             self._events[job.id] = []
             return job, True, False
+
+    def active_count(self, client_id: str) -> int:
+        with self._lock:
+            return sum(1 for j in self._jobs.values() if j.client_id == client_id and j.active)
 
     def get(self, job_id: str, client_id: str | None = None) -> Job | None:
         with self._lock:
@@ -518,6 +541,7 @@ class PostgresJobStore:
         request_sha256: str,
         plan: dict[str, Any],
         idempotency_key: str | None,
+        max_active: int | None = None,
     ) -> tuple[Job, bool, bool]:
         with self.engine.begin() as connection:
             # One transaction, the client's rows locked: a concurrent identical request from
@@ -546,6 +570,16 @@ class PostgresJobStore:
             ).one_or_none()
             if row is not None:
                 return _job(row), False, True
+            if max_active is not None:
+                active = connection.execute(
+                    text(
+                        "SELECT count(*) FROM app.analysis_job WHERE client_id = :client"
+                        " AND state IN ('queued','fetching','exporting','analysing')"
+                    ),
+                    {"client": client_id},
+                ).scalar_one()
+                if int(active) >= max_active:
+                    raise concurrency_exceeded(max_active)
             row = connection.execute(
                 text(
                     "INSERT INTO app.analysis_job(kind, queue, client_id, idempotency_key,"
@@ -566,6 +600,17 @@ class PostgresJobStore:
             job = _job(row)
             self._emit(connection, job.id, "created", {"state": "queued"})
         return job, True, False
+
+    def active_count(self, client_id: str) -> int:
+        with self.engine.connect() as connection:
+            value = connection.execute(
+                text(
+                    "SELECT count(*) FROM app.analysis_job WHERE client_id = :client"
+                    " AND state IN ('queued','fetching','exporting','analysing')"
+                ),
+                {"client": client_id},
+            ).scalar_one()
+        return int(value)
 
     def get(self, job_id: str, client_id: str | None = None) -> Job | None:
         statement = f"SELECT {JOB_COLUMNS} FROM app.analysis_job WHERE id = CAST(:id AS uuid)"

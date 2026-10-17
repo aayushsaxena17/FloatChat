@@ -19,6 +19,7 @@ from floatchat_api.forecast_api import ForecastRuntime, install_forecasts
 from floatchat_api.health import Check, dependency_checks, ready
 from floatchat_api.jobs_api import JobsRuntime, install_jobs
 from floatchat_api.query_api import QueryRuntime, install
+from floatchat_api.quota_api import QuotaRuntime, install_quotas
 
 API_VERSION = "0.6.0"
 
@@ -34,9 +35,11 @@ def create_app(
     forecast_store: ForecastStore | None = None,
     authenticator: Authenticator | None = None,
     auth_runtime: AuthRuntime | None = None,
+    quota_runtime: QuotaRuntime | None = None,
 ) -> FastAPI:
     runtime = QueryRuntime(service=query_service)
     auth = auth_runtime or AuthRuntime(authenticator=authenticator)
+    quotas = quota_runtime or QuotaRuntime()
     chat_runtime = ChatRuntime(runtime, service=chat_service, store=chat_store)
     jobs = jobs_runtime or JobsRuntime(store=jobs_store)
     forecasts = ForecastRuntime(
@@ -48,6 +51,8 @@ def create_app(
         # The part cache warms in a background thread; readiness and requests never wait on it.
         runtime.start_warmup()
         yield
+        if quota_runtime is None or quotas._usage is not None:
+            quotas.usage().close()
 
     app = FastAPI(
         title="FloatChat",
@@ -60,11 +65,12 @@ def create_app(
         "downloads needs a bearer token from the configured OpenID Connect provider (Stage 7).",
         lifespan=lifespan,
     )
+    install_quotas(app, quotas)
     install_auth(app, auth)
     install(app, runtime)
-    install_chat(app, chat_runtime)
-    install_jobs(app, jobs)
-    install_forecasts(app, forecasts)
+    install_chat(app, chat_runtime, quotas)
+    install_jobs(app, jobs, quotas)
+    install_forecasts(app, forecasts, quotas)
     secure_openapi(app)
     _configure_logging()
 

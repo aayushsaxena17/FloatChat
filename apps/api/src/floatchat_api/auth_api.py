@@ -26,7 +26,7 @@ from floatchat_core.config import Settings
 from floatchat_core.query.errors import QueryError
 from pydantic import BaseModel
 
-from floatchat_api.query_api import CORRELATION_HEADER, correlation_id
+from floatchat_api.correlation import CORRELATION_HEADER, correlation_id
 
 log = logging.getLogger("floatchat.auth")
 

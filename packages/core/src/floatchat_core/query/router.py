@@ -531,9 +531,9 @@ class QueryService:
 
     # ----- POST /v1/query ------------------------------------------------------------------
 
-    def query(self, payload: Any) -> dict[str, Any]:
+    def query(self, payload: Any, limits: QueryLimits | None = None) -> dict[str, Any]:
         started = time.monotonic()
-        plan = validate_plan(payload, self.limits)
+        plan = validate_plan(payload, limits or self.limits)
         geography = resolve_geography(plan.geography)
         environment = self.catalogue.environment()
         memo_key = ("query", dataset_version(environment), plan.plan_sha256)

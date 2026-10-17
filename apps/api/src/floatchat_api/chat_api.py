@@ -33,7 +33,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
 from floatchat_api.auth_api import principal
-from floatchat_api.query_api import ERRORS, QueryRuntime, correlation_id
+from floatchat_api.correlation import correlation_id
+from floatchat_api.query_api import ERRORS, QueryRuntime
+from floatchat_api.quota_api import QuotaRuntime, policy_for
 
 log = logging.getLogger("floatchat.api.chat")
 
@@ -181,7 +183,7 @@ def detached_stream(events: Iterator[Event], identifier: str) -> Iterator[str]:
         yield sse(event)
 
 
-def install_chat(app: FastAPI, runtime: ChatRuntime) -> None:
+def install_chat(app: FastAPI, runtime: ChatRuntime, quotas: QuotaRuntime | None = None) -> None:
     router = APIRouter(prefix="/v1/chat", responses=ERRORS)
 
     @router.post("/messages", response_model=ChatAnswer, response_model_exclude_unset=True)
@@ -202,6 +204,7 @@ def install_chat(app: FastAPI, runtime: ChatRuntime) -> None:
             conversation_id=conversation,
             text=body.text,
             correlation_id=identifier,
+            token_cap=policy_for(request, quotas).llm_tokens_per_day or None,
         )
         if "text/event-stream" in request.headers.get("accept", ""):
             # The pipeline runs in its own thread and stores every message it produces; the

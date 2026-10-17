@@ -197,7 +197,7 @@ class FakeService:
         self._record("profile", profile_id, **kwargs)
         return PROFILE
 
-    def query(self, payload: Any) -> dict[str, Any]:
+    def query(self, payload: Any, limits: Any = None) -> dict[str, Any]:
         self._record("query", payload)
         return QUERY
 

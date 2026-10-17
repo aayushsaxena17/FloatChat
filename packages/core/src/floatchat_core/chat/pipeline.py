@@ -465,6 +465,7 @@ class ChatService:
         conversation_id: str | None,
         text: str,
         correlation_id: str | None = None,
+        token_cap: int | None = None,
     ) -> Iterator[Event]:
         text = text.strip()
         if not text or len(text) > MESSAGE_CHARS:
@@ -478,7 +479,13 @@ class ChatService:
         if conversation is None:
             conversation = self.store.create(client_id, text)
         user_message = self.store.append(conversation.id, "user", "user", text, {}, correlation_id)
-        context = CallContext(conversation.id, user_message.id, correlation_id)
+        context = CallContext(
+            conversation.id,
+            user_message.id,
+            correlation_id,
+            account_id=client_id,
+            token_cap=token_cap,
+        )
         yield Event(
             "conversation",
             {"conversation_id": conversation.id, "user_message": user_message.as_dict()},
