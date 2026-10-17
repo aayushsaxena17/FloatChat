@@ -7,6 +7,7 @@ from datetime import datetime
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from floatchat_core import telemetry
+from floatchat_core.admin import AdminStore
 from floatchat_core.auth import Authenticator
 from floatchat_core.chat.pipeline import ChatService
 from floatchat_core.chat.store import ConversationStore
@@ -15,6 +16,7 @@ from floatchat_core.forecast.store import ForecastStore
 from floatchat_core.jobs.store import JobStore
 from floatchat_core.query.router import QueryService
 
+from floatchat_api.admin_api import AdminRuntime, install_admin
 from floatchat_api.auth_api import AuthRuntime, install_auth, secure_openapi
 from floatchat_api.chat_api import ChatRuntime, install_chat
 from floatchat_api.forecast_api import ForecastRuntime, install_forecasts
@@ -38,10 +40,12 @@ def create_app(
     authenticator: Authenticator | None = None,
     auth_runtime: AuthRuntime | None = None,
     quota_runtime: QuotaRuntime | None = None,
+    admin_store: AdminStore | None = None,
 ) -> FastAPI:
     runtime = QueryRuntime(service=query_service)
     auth = auth_runtime or AuthRuntime(authenticator=authenticator)
     quotas = quota_runtime or QuotaRuntime()
+    admin = AdminRuntime(auth, quotas, admin_store)
     chat_runtime = ChatRuntime(runtime, service=chat_service, store=chat_store)
     jobs = jobs_runtime or JobsRuntime(store=jobs_store)
     forecasts = ForecastRuntime(
@@ -74,6 +78,7 @@ def create_app(
     install_chat(app, chat_runtime, quotas)
     install_jobs(app, jobs, quotas)
     install_forecasts(app, forecasts, quotas)
+    install_admin(app, admin)
     secure_openapi(app)
     telemetry.instrument_fastapi(app)
     _configure_logging()
