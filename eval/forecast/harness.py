@@ -25,9 +25,10 @@ from floatchat_core.forecast.model import ForecastLimits
 from floatchat_core.forecast.runner import run_forecast
 from floatchat_core.forecast.series import SeriesSnapshot
 
+from scripts.dev_token import bearer_headers
+
 ROOT = Path(__file__).resolve().parents[2]
 SERIES_DIR = Path(__file__).resolve().parent / "series"
-CLIENT = "eval-forecast"
 # The six series of PRD section 30.4 (three regions × two variables) plus a sparse region.
 DEFINITIONS: list[dict[str, Any]] = [
     {
@@ -45,7 +46,7 @@ def api(url: str, path: str, body: dict[str, Any] | None = None) -> dict[str, An
     request = urllib.request.Request(
         url.rstrip("/") + path,
         data=None if body is None else json.dumps(body).encode(),
-        headers={"X-FloatChat-Client": CLIENT, "Content-Type": "application/json"},
+        headers={**bearer_headers(), "Content-Type": "application/json"},
         method="GET" if body is None else "POST",
     )
     with urllib.request.urlopen(request, timeout=120) as response:

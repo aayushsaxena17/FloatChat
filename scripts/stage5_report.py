@@ -24,8 +24,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from scripts.dev_token import bearer_headers
+
 ROOT = Path(__file__).resolve().parents[1]
-CLIENT = "stage5-report"
 TERMINAL = {"completed", "partial", "cancelled", "failed"}
 
 
@@ -37,7 +38,7 @@ def api(url: str, path: str, body: dict[str, Any] | None = None) -> dict[str, An
         request = urllib.request.Request(
             url.rstrip("/") + path,
             data=None if body is None else json.dumps(body).encode(),
-            headers={"X-FloatChat-Client": CLIENT, "Content-Type": "application/json"},
+            headers={**bearer_headers(), "Content-Type": "application/json"},
             method="GET" if body is None else "POST",
         )
         try:
@@ -196,7 +197,7 @@ def report(arguments: argparse.Namespace) -> int:
     lines = [
         f"# Historical jobs report ({date})",
         "",
-        f"Commit `{commit}`; API `{arguments.api_url}`; client `{CLIENT}`. One export request run "
+        f"Commit `{commit}`; API `{arguments.api_url}`; the signed-in dev account. One export request run "
         f"{len(jobs)} times through `POST /v1/exports` (ADR-0079); every number below is read from "
         "the job rows and the ingestion runs they created.",
         "",
