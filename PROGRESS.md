@@ -944,6 +944,9 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
       an unauthenticated call is 401, migration 0021 applied; the Dex sign-in passes end to end
       in the browser (scaffold spec). Auth0's own login still fails until the FloatChat API is
       registered in the tenant (its error names the missing resource server).
-- [ ] W8 gate report, `reports/stage7_*` from `scripts/stage7_report.py`, PR.
+- [x] W8 gate report `docs/stage7-gate.md` with `reports/stage7_2026-10-18.*` (2026-10-18): 2090
+      Python tests, 93 web tests, security suite 38, 429 with Retry-After measured, chat and
+      export traces in Jaeger, 15 series and 4 alert rules in Prometheus.
+- [ ] Push and pull request.
 - Needs from Aayush: register the API (`https://api.floatchat.app`, RS256) in the Auth0 tenant
   so the SPA may request it (checklist step 3); the four values are already in the config env.

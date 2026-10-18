@@ -64,7 +64,7 @@ Auth0; the Dex container keeps running unused.
 
 ## Tests and CI
 
-- Python: __PYTHON_TOTAL__ (offline suite, `tests/test_refetch.py` left out as the known
+- Python: 2090 passed, 1 skipped (offline suite, `tests/test_refetch.py` left out as the known
   intermittent on this host; `tests/test_security.py` runs in the security workflow).
   Stage 7 adds `tests/stage7/` (auth, quotas, telemetry, admin) and
   `tests/stage7/security/` (38 tests). Ruff, format and mypy strict clean.
