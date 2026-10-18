@@ -67,8 +67,8 @@ Auth0; the Dex container keeps running unused.
 - Python: __PYTHON_TOTAL__ (offline suite, `tests/test_refetch.py` left out as the known
   intermittent on this host; `tests/test_security.py` runs in the security workflow).
   Stage 7 adds `tests/stage7/` (auth, quotas, telemetry, admin) and
-  `tests/stage7/security/` (__SECURITY_COUNT__ tests). Ruff, format and mypy strict clean.
-- Web: __WEB_TESTS__ vitest tests, lint, typecheck, format and production build clean.
+  `tests/stage7/security/` (38 tests). Ruff, format and mypy strict clean.
+- Web: 93 vitest tests, lint, typecheck, format and production build clean.
 - CI: the `python` job runs the security suite as its own step; `security.yml` gains
   `dependency-audit`; the `docker` job scans both images and uploads the SBOMs.
 - Browser: `e2e/scaffold.spec.ts` (sign in through Dex, 401 without a token) passed against
@@ -77,9 +77,27 @@ Auth0; the Dex container keeps running unused.
 
 ## Measured results
 
-From [reports/stage7___DATE__.md](../reports/stage7___DATE__.md):
+From [reports/stage7_2026-10-18.md](../reports/stage7_2026-10-18.md):
 
-__MEASURED__
+- An API call without a token: HTTP 401 `unauthenticated` with
+  `WWW-Authenticate: Bearer realm="floatchat", error="invalid_token"`; with a token from the
+  issuer: HTTP 200, role `researcher`.
+- Security suite: 38 passed, 0 failed.
+- Rate limit: 119 requests to `GET /v1/auth/me` in 3.5 s; 118 answered 200 and the first 429
+  came after 118 requests (the script's own earlier calls count towards the 120 per minute)
+  with `Retry-After: 21`, `X-RateLimit-Limit: 120`, code `quota_exceeded`.
+- One chat request as one trace: `POST /v1/chat/messages` answered 200 (an answer); Jaeger
+  trace `fcd10fa2b412721d98625e9e1c081b79`, 42 spans in `floatchat-api` (the HTTP span, the
+  PostgreSQL statements, the Redis window script, the model call).
+- One export request across services: job `3c9b2762-e110-4fc6-a3a7-5a94485b8174` completed;
+  Jaeger trace `dcc1a071c48b8a89cb1c27cec43568b7` crosses `floatchat-api` and
+  `floatchat-jobs` (`POST /v1/exports`, `job.process`, the statements, `S3.PutObject`).
+- Prometheus holds 15 `floatchat_*` series and the four alert rules (`IngestionStale`,
+  `QueueAgeHigh`, `JobFailureSpike`, `LlmStructuredOutputFailures`).
+- Browser: the Dex sign-in and the 401 check (`e2e/scaffold.spec.ts`) passed against the
+  rebuilt stack on 2026-10-18.
+- Memory with Dex, Jaeger and Prometheus running beside the stack and the suites: about
+  1.1 GB available of 3.7 GB; `--lean` leaves the two observability containers out.
 
 ## Deviations from the PRD and the build prompt
 

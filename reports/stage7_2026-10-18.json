@@ -1,0 +1,119 @@
+{
+  "date": "2026-10-18",
+  "commit": "526b974",
+  "api_url": "http://127.0.0.1:8000",
+  "auth_config": {
+    "configured": true,
+    "issuer": "http://localhost:5556/dex",
+    "client_id": "floatchat-web",
+    "audience": "floatchat-web",
+    "scopes": [
+      "openid",
+      "profile",
+      "email",
+      "offline_access"
+    ]
+  },
+  "unauthenticated": {
+    "status": 401,
+    "code": "unauthenticated",
+    "www_authenticate": "Bearer realm=\"floatchat\", error=\"invalid_token\""
+  },
+  "signed_in": {
+    "status": 200,
+    "role": "researcher"
+  },
+  "security_suite": {
+    "passed": 38,
+    "failed": 0,
+    "returncode": 0,
+    "seconds": 26.5,
+    "summary": "38 passed, 1 warning in 12.40s"
+  },
+  "chat": {
+    "status": 200,
+    "kind": "answer"
+  },
+  "trace": {
+    "found": true,
+    "trace_id": "fcd10fa2b412721d98625e9e1c081b79",
+    "spans": 42,
+    "services": [
+      "floatchat-api"
+    ],
+    "operations": [
+      ";",
+      "EVALSHA",
+      "INSERT",
+      "POST",
+      "POST /v1/chat/messages",
+      "POST /v1/chat/messages http receive",
+      "POST /v1/chat/messages http send",
+      "SELECT",
+      "UPDATE"
+    ],
+    "url": "http://127.0.0.1:16686/trace/fcd10fa2b412721d98625e9e1c081b79"
+  },
+  "job_trace": {
+    "status": 202,
+    "job_id": "3c9b2762-e110-4fc6-a3a7-5a94485b8174",
+    "job_state": "completed",
+    "found": true,
+    "trace_id": "dcc1a071c48b8a89cb1c27cec43568b7",
+    "services": [
+      "floatchat-api",
+      "floatchat-jobs"
+    ],
+    "operations": [
+      ";",
+      "EVALSHA",
+      "INSERT",
+      "POST /v1/exports",
+      "POST /v1/exports http receive",
+      "POST /v1/exports http send",
+      "S3.PutObject",
+      "SELECT",
+      "UPDATE",
+      "job.process"
+    ],
+    "url": "http://127.0.0.1:16686/trace/dcc1a071c48b8a89cb1c27cec43568b7"
+  },
+  "rate_limit": {
+    "requests_sent": 119,
+    "seconds": 3.48,
+    "first_429": {
+      "after_requests": 118,
+      "retry_after": "21",
+      "limit": "120",
+      "remaining": "0",
+      "code": "quota_exceeded",
+      "message": "You have made more than 120 interactive requests in a minute. Try again in 21 seconds."
+    },
+    "ok": 118
+  },
+  "prometheus": {
+    "floatchat_series": [
+      "floatchat_exports_total",
+      "floatchat_http_request_duration_seconds_bucket",
+      "floatchat_http_request_duration_seconds_count",
+      "floatchat_http_request_duration_seconds_sum",
+      "floatchat_http_requests_total",
+      "floatchat_job_duration_seconds_bucket",
+      "floatchat_job_duration_seconds_count",
+      "floatchat_job_duration_seconds_sum",
+      "floatchat_jobs_finished_total",
+      "floatchat_llm_calls_total",
+      "floatchat_llm_tokens_total",
+      "floatchat_query_route_total",
+      "floatchat_queue_depth_ratio",
+      "floatchat_queue_oldest_age_seconds",
+      "floatchat_quota_rejections_total"
+    ],
+    "alert_rules": [
+      "IngestionStale",
+      "QueueAgeHigh",
+      "JobFailureSpike",
+      "LlmStructuredOutputFailures"
+    ]
+  }
+}
