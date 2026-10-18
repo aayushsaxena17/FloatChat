@@ -2800,6 +2800,10 @@ and `GET /ingestion/runs/{id}` (chunks, attempts, events). Web routes `/admin/us
 only; a researcher opening them sees a 403 page. No operational controls beyond role and
 quota editing in this stage (retry and cancel of ingestion runs remain CLI operations).
 
+Amendment (2026-10-18): the application login receives `SELECT` on `app.ingestion_run`,
+`app.ingestion_chunk`, `app.ingestion_event` and `app.ingestion_input` (migration 0022), the
+only exception to Stage 1's withholding; writes stay with the ingestion pool.
+
 Alternatives: a separate admin application (rejected: PRD §9); embedding Grafana for usage
 (rejected: role model and memory); write controls on ingestion runs in the UI (deferred to a
 Stage 8 runbook follow-up).
