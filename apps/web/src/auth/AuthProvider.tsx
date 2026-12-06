@@ -98,6 +98,14 @@ function exchangeCallback(um: UserManager, url: string): Promise<User | null> {
   return callbackExchange;
 }
 
+// The provider sits above the router, so it cannot navigate through it. replaceState alone
+// changes the address bar without telling BrowserRouter, which then keeps showing the page the
+// index route already redirected to; the popstate event makes it read the new address.
+function replaceLocation(path: string): void {
+  window.history.replaceState(null, "", path);
+  window.dispatchEvent(new PopStateEvent("popstate"));
+}
+
 function usable(user: User | null): user is User {
   return user !== null && !user.expired && Boolean(user.access_token);
 }
@@ -197,7 +205,7 @@ export function AuthProvider({
             typeof user?.state === "string" && user.state.startsWith("/")
               ? user.state
               : "/dashboard";
-          window.history.replaceState(null, "", returnTo);
+          replaceLocation(returnTo);
           if (!disposed) await adopt(user);
           return;
         }
@@ -205,7 +213,7 @@ export function AuthProvider({
         if (!disposed) await adopt(user);
       } catch (error) {
         if (disposed) return;
-        window.history.replaceState(null, "", "/login");
+        replaceLocation("/login");
         setProblem(
           error instanceof Error && error.message
             ? `Sign-in did not complete: ${error.message}`

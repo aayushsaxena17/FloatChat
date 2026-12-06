@@ -2616,6 +2616,13 @@ BFF session (deferred: PRD §14.3 allows it, but it adds server-side session sta
 same-site requirement the Stage 8 split hosting does not meet); `python-jose` or `authlib`
 (rejected: `PyJWT` is the smaller, maintained dependency with a JWKS client).
 
+Amendment (2026-12-06, CI drift): after the provider's callback, `AuthProvider` set the
+return address with `history.replaceState`, which React Router does not observe. The router
+kept the `/dashboard` the index route had already redirected to, so a sign-in started from a
+deep link (`/chat`, `/forecasts`, a filtered dashboard) landed on the plain dashboard. It now
+dispatches `popstate` after replacing the address. The browser tests found this, together with
+the integration stack's random web port, which Dex refused as an origin; that port is now 5173.
+
 ## ADR-0088 - Account scoping and quotas: dimensions, defaults, overrides, status codes
 
 Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
