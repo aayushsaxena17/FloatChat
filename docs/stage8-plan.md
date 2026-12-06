@@ -21,9 +21,16 @@ prompt "Stage 8", PRD §19, §19.5, §26, §30.5.
    - The owner's laptop behind a Cloudflare Tunnel: a public HTTPS URL while the laptop runs.
 3. **The web app goes to Cloudflare Pages** (free) whichever host runs the API.
 
+4. **Host: Azure** (owner decision, 2026-12-06), through Azure for Students credit. The VM size,
+   region and deployment details follow in an ADR once the subscription exists. Oracle was
+   dropped after the card was declined.
+
 ## 1. Open
 
-- Which host: decided when the owner has an account on one of them (ADR to follow).
+- Fresh image builds fail since PostGIS moved on: `postgresql-17-postgis-3` is installed unpinned
+  on a pinned `postgres:17.6` base and now needs a newer server (`heap_datum_check`). Fix before
+  any deployment, together with the removed `trivy-action@0.33.1` tag and the dependency
+  advisories (certifi, opentelemetry-api, pydantic-settings) that turned CI red.
 - Screenshots and the demo video need the stack running: captured in one session following
   `docs/demo-script.md`, into `docs/images/`.
 - The rest of the build prompt (production Compose with Caddy, VM bootstrap, staging and
