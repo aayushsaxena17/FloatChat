@@ -119,4 +119,4 @@ data cannot support an answer.
 - Record at 1920x1080 with the browser at 100% zoom; hide bookmarks and extensions.
 - Keep it under three minutes for an application video: steps 1, 3, 4, 6 and 7 are enough.
 - Capture the README screenshots during the same session into `docs/images/`:
-  `dashboard.png`, `map.png`, `chat.png` (interpretation panel open) and `forecast.png`.
+  `hero.png`, `dashboard.png`, `map.png`, `chat.png` and `forecast.png`.
