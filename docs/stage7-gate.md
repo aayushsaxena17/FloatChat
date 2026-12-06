@@ -1,8 +1,8 @@
 # Stage 7 gate report - authentication, quotas, security and observability
 
-- Stage 7 - **complete** in software and tests; the owner's Auth0 tenant still needs the API
-  registration (see "Needs from Aayush") before a real-provider login succeeds. The local
-  issuer path is verified end to end in the browser.
+- Stage 7 - **complete**. The local issuer path is verified end to end in the browser, and on
+  2026-12-06 the owner signed in through Auth0 with Google on FloatChat's own login page
+  (ADR-0092).
 - Branch `codex/stage-7` from `main` (f8e65f5); one pull request into `main`. Plan:
   [docs/stage7-plan.md](stage7-plan.md); decisions ADR-0087 to ADR-0091 with the 2026-10-17
   amendments; the owner's provider checklist [docs/stage7-oidc-setup.md](stage7-oidc-setup.md).
@@ -120,16 +120,11 @@ From [reports/stage7_2026-10-18.md](../reports/stage7_2026-10-18.md):
 - The body cap buffers chunked bodies up to 256 KiB per request.
 - Jaeger's in-memory store is for development; Stage 8 decides retention.
 
-## Needs from Aayush
+## Owner sign-off
 
-- Auth0: register the API (Applications → APIs → Create API, identifier
-  `https://api.floatchat.app`, RS256). The tenant currently answers
-  "Client ... is not authorized to access resource server https://api.floatchat.app", so the
-  login redirect bounces back with that error (shown on the login page). Everything else in
-  the tenant checks out: discovery, JWKS, callback URLs.
-- Gate check once that is done: sign in with your account, confirm the admin links appear
-  (your email is the bootstrap administrator), call the API without a token (401), and find
-  one chat request in Jaeger.
+- 2026-12-06: the Auth0 API is registered, Google is enabled for the FloatChat application, and
+  the owner signed in through "Continue with Google"; the bootstrap administrator email
+  received the administrator role.
 
 ## Proposed plan for Stage 8
 
