@@ -2616,6 +2616,13 @@ BFF session (deferred: PRD §14.3 allows it, but it adds server-side session sta
 same-site requirement the Stage 8 split hosting does not meet); `python-jose` or `authlib`
 (rejected: `PyJWT` is the smaller, maintained dependency with a JWKS client).
 
+Amendment (2026-12-06, CI drift): after the provider's callback, `AuthProvider` set the
+return address with `history.replaceState`, which React Router does not observe. The router
+kept the `/dashboard` the index route had already redirected to, so a sign-in started from a
+deep link (`/chat`, `/forecasts`, a filtered dashboard) landed on the plain dashboard. It now
+dispatches `popstate` after replacing the address. The browser tests found this, together with
+the integration stack's random web port, which Dex refused as an origin; that port is now 5173.
+
 ## ADR-0088 - Account scoping and quotas: dimensions, defaults, overrides, status codes
 
 Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
@@ -2737,6 +2744,32 @@ replayed to the application, because an exception raised from inside `receive()`
 500 through the middleware stack rather than as the 413 envelope. CORS is installed only when
 `CORS_ALLOWED_ORIGINS` names origins. Trivy reads accepted findings from `.trivyignore.yaml`.
 
+Amendment (2026-12-06, CI drift): `aquasecurity/trivy-action` is pinned by commit
+(`ed142fd`, v0.36.0). The action's tags were hijacked in March 2026 and the unprefixed tags,
+including the `0.33.1` this ADR used, were deleted, so CI could no longer resolve it; release
+tags can move, commits cannot. New advisories were fixed by version bumps: certifi 2026.11.20,
+OpenTelemetry 1.45.2 / 0.66b2, pydantic-settings 2.14.2, vite 7.3.8, react-router 7.18.7. The
+database image now installs PostGIS 3.6.4 from the PGDG archive with an exact version: the live
+repository had moved to a 3.7.0 build for newer 17.x servers that fails to load on the pinned
+17.6 server (`undefined symbol: heap_datum_check`), which broke every fresh image build.
+Once Trivy ran again it failed on fixed Debian packages in the pinned Python and Node bases (47
+in the API image, 7 critical) and on the `uv` binary left in the API image. Both images now run
+`apt-get upgrade` at build time, and the API image removes `uv` after installing the
+environment; nothing runs it at runtime. Base digests stay pinned; the upgrade step trades
+byte-for-byte reproducible builds for current security fixes.
+The web image's scan then failed on Node packages: vitest 4.0.18, undici and cross-spawn in
+the lockfile (now vitest 4.1.12, undici 7.30.5, cross-spawn 7.1.2); tar, sigstore, pacote and
+others bundled in pnpm 10.33.0 and in the base image's npm. pnpm is 10.34.9 everywhere
+(`packageManager`, CI, the image), and the image deletes the bundled npm, which nothing in it
+runs. pnpm 10.34.9 still bundles cross-spawn 7.0.6, whose advisory (CVE-2026-137199) is
+command injection on Windows only; `.trivyignore.yaml` accepts it for corepack's copy of pnpm
+alone, until 2027-03-06.
+The next scan found two more Windows-only cross-spawn advisories and twenty tar advisories in
+pnpm's bundled tar 7.5.22. They are fixed only in tar 8, and no pnpm release bundles tar 8 yet
+(11.29.0 ships 7.5.23). The owner accepted all of them on 2026-12-06, again for corepack's copy
+of pnpm alone and until 2027-03-06. pnpm uses that tar only at build time, on packages whose
+sha512 the frozen lockfile pins, and the deployed web app is static files without pnpm.
+
 ## ADR-0090 - OpenTelemetry end to end: SDK, Jaeger and Prometheus in the dev stack, queue propagation, metrics and alerts
 
 Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
@@ -2780,6 +2813,13 @@ fan-out; one more process now); Grafana Tempo, Loki and Grafana (rejected on mem
 operating surface for this stage); Prometheus scraping a `/metrics` endpoint on every service
 (rejected: workers would each need an HTTP listener; the OTLP receiver keeps one path);
 `prometheus-client` directly (rejected: a second metrics API beside OTel).
+
+Amendment (2026-12-06, CI drift): the run's trace context was written with a plain
+`UPDATE app.ingestion_run`, which the ingestion role may not do (Stage 1 gives it writes only
+through functions). The permission error was retried as a transient database failure, so a
+historical export stayed `fetching` forever; the integration run found it once CI reached
+that scenario again. Migration 0023 adds `app.set_run_trace(uuid, text)`, a security-definer
+function that fills `trace_context` once and nothing else, and the repository calls it.
 
 ## ADR-0091 - Admin API and screens: accounts, usage, ingestion runs
 
