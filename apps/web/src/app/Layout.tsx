@@ -32,7 +32,7 @@ const ADMIN_LINKS = [
 /** Routes that fill the viewport like an app: their own scrolling, no page footer. */
 const APP_ROUTES = ["/chat"];
 /** Routes that lay out their own width, so the hero can run edge to edge. */
-const WIDE_ROUTES = ["/dashboard"];
+const WIDE_ROUTES = ["/dashboard", "/login"];
 
 export function Layout() {
   const { pathname } = useLocation();

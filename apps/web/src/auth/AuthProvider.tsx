@@ -34,6 +34,8 @@ export interface AuthState {
   principal: Principal | null;
   /** Set when status is "error": what went wrong, in plain words. */
   problem: string | null;
+  /** The upstream login the sign-in button goes to, when the API names one. */
+  connection: string | null;
   signIn: (returnTo?: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
@@ -61,6 +63,9 @@ function userManagerFor(config: AuthConfig): UserManager {
   // client itself as the audience and needs nothing extra.
   if (config.audience && config.audience !== config.client_id)
     extra.audience = config.audience;
+  // One upstream login named by the API skips the provider's own page (ADR-0092): Auth0 goes
+  // straight to Google's account chooser for "google-oauth2".
+  if (config.connection) extra.connection = config.connection;
   return new UserManager({
     authority: config.issuer,
     client_id: config.client_id,
@@ -113,6 +118,7 @@ export function AuthProvider({
     session?.principal ?? null,
   );
   const [problem, setProblem] = useState<string | null>(null);
+  const [connection, setConnection] = useState<string | null>(null);
   // Read before any child renders: the index route navigates away from "/" in the same
   // commit, which would drop the provider's code and state from the address bar.
   const [callbackUrl] = useState(() =>
@@ -169,6 +175,7 @@ export function AuthProvider({
         if (!disposed) setStatus("unconfigured");
         return;
       }
+      if (!disposed) setConnection(config.connection ?? null);
       const um = userManagerFor(config);
       manager.current = um;
       const onLoaded = (user: User) => void adopt(user);
@@ -250,8 +257,8 @@ export function AuthProvider({
   }, []);
 
   const value = useMemo<AuthState>(
-    () => ({ status, principal, problem, signIn, signOut }),
-    [status, principal, problem, signIn, signOut],
+    () => ({ status, principal, problem, connection, signIn, signOut }),
+    [status, principal, problem, connection, signIn, signOut],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

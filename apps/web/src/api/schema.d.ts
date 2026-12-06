@@ -576,6 +576,8 @@ export interface components {
             client_id?: string | null;
             /** Configured */
             configured: boolean;
+            /** Connection */
+            connection?: string | null;
             /** Issuer */
             issuer?: string | null;
             /** Scopes */

@@ -259,6 +259,14 @@ def test_expired_and_foreign_tokens_are_rejected_at_the_boundary(
     assert foreign.status_code == 401
 
 
+def test_config_names_the_upstream_connection_when_set(issuer: FakeIssuer) -> None:
+    issuer.settings = issuer.settings.model_copy(update={"oidc_connection": "google-oauth2"})
+    app = create_app(query_service=FakeService(), authenticator=issuer.authenticator())
+    config = TestClient(app).get("/v1/auth/config").json()
+    assert config["connection"] == "google-oauth2"
+    assert config["issuer"] == issuer.issuer
+
+
 def test_unconfigured_provider_answers_503_and_readiness_names_it() -> None:
     app = create_app(query_service=FakeService(), authenticator=None)
     client = TestClient(app, raise_server_exceptions=False)

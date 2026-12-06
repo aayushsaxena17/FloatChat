@@ -16,6 +16,10 @@ class AuthSettings(BaseSettings):
     oidc_audience: str | None = None
     oidc_client_id: str | None = None
     oidc_scopes: str = "openid profile email offline_access"
+    # The provider's own sign-in page is skipped when this names one upstream login: the web
+    # app sends it as Auth0's ``connection`` authorize parameter ("google-oauth2" goes straight
+    # to Google's account chooser). Unset, the provider shows its page (Dex in dev and CI).
+    oidc_connection: str | None = None
     # "from=>to": a prefix replaced in the discovery URL and in every URL the discovery
     # document names (JWKS, userinfo). The dev stack sets
     # "http://localhost:5556/dex=>http://dex:5556/dex".

@@ -74,6 +74,7 @@ def test_the_dev_stack_logs_in_through_dex_until_a_provider_is_set() -> None:
     assert environment["OIDC_ISSUER"] == "${OIDC_ISSUER:-http://localhost:5556/dex}"
     assert environment["OIDC_AUDIENCE"] == "${OIDC_AUDIENCE:-floatchat-web}"
     assert environment["OIDC_CLIENT_ID"] == "${OIDC_CLIENT_ID:-floatchat-web}"
+    assert environment["OIDC_CONNECTION"] == "${OIDC_CONNECTION:-}"
     assert "=>http://dex:5556/dex" in environment["OIDC_URL_REWRITE"]
     assert "@sha256:" in services["dex"]["image"]
     assert services["dex"]["healthcheck"]

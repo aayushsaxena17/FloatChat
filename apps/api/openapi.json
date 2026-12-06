@@ -286,6 +286,17 @@
             "title": "Configured",
             "type": "boolean"
           },
+          "connection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection"
+          },
           "issuer": {
             "anyOf": [
               {

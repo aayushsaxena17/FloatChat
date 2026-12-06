@@ -947,6 +947,8 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
 - [x] W8 gate report `docs/stage7-gate.md` with `reports/stage7_2026-10-18.*` (2026-10-18): 2090
       Python tests, 93 web tests, security suite 38, 429 with Retry-After measured, chat and
       export traces in Jaeger, 15 series and 4 alert rules in Prometheus.
+- [x] ADR-0092 (2026-12-06): FloatChat's own sign-in page over the three.js ocean, with
+      `OIDC_CONNECTION=google-oauth2` sending the button straight to Google through Auth0.
 - [ ] Push and pull request.
 - Needs from Aayush: register the API (`https://api.floatchat.app`, RS256) in the Auth0 tenant
   so the SPA may request it (checklist step 3); the four values are already in the config env.

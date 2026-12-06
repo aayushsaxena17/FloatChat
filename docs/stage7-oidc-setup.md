@@ -64,6 +64,17 @@ and JWT access tokens with a configurable audience.
    secret: the client ID and issuer are visible in the browser anyway, which is why they can also
    go into the Stage 7 gate message.
 
+6. **Google sign-in on FloatChat's own page (ADR-0092).** Authentication → Social → Google /
+   Gmail (create it if missing). Leave the client ID and secret empty to test with Auth0's
+   developer keys; before real users, create a Google Cloud OAuth client (Web application;
+   JavaScript origin `https://YOUR-TENANT.auth0.com`, redirect URI
+   `https://YOUR-TENANT.auth0.com/login/callback`) and paste its ID and secret here, then publish
+   the Google consent screen. Open the connection's **Applications** tab and turn on
+   **FloatChat**: without it Auth0 refuses the redirect and the login page shows its error.
+   Then add `OIDC_CONNECTION=google-oauth2` to the config env and rerun
+   `python3 -m scripts.dev dev`. Optionally turn the Username-Password connection off for
+   FloatChat. A Google login is a separate Auth0 user from a password user with the same email.
+
 Nothing else is needed. In particular no Auth0 Action, Rule, Role or custom claim: FloatChat
 keeps roles in its own database keyed by the provider subject (ADR-0087), bootstraps the first
 administrator from `AUTH_BOOTSTRAP_ADMIN_EMAILS` using the verified email from the provider's

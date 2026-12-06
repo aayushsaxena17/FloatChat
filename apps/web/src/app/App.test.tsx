@@ -85,6 +85,28 @@ describe("App shell", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("offers Google directly when the API names that login", async () => {
+    stubApi({
+      "/v1/health/ready": { status: "ok" },
+      "/v1/auth/config": {
+        configured: true,
+        issuer: "https://issuer.test",
+        client_id: "floatchat-test",
+        audience: "https://api.test",
+        scopes: ["openid"],
+        connection: "google-oauth2",
+      },
+    });
+    window.history.replaceState(null, "", "/login");
+    render(<App />);
+    expect(
+      await screen.findByRole("button", { name: "Continue with Google" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Sign in" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("says when sign-in is not configured on the server", async () => {
     stubApi({
       "/v1/health/ready": { status: "ok" },

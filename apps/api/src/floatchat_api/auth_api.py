@@ -91,13 +91,16 @@ class AuthRuntime:
         settings = self.settings()
         if not settings.configured:
             return {"configured": False}
-        return {
+        config: dict[str, Any] = {
             "configured": True,
             "issuer": settings.oidc_issuer,
             "client_id": settings.oidc_client_id,
             "audience": settings.oidc_audience,
             "scopes": settings.scopes,
         }
+        if settings.oidc_connection:
+            config["connection"] = settings.oidc_connection
+        return config
 
     async def check(self) -> None:
         """Readiness: the provider values are present (the issuer itself is not probed)."""
@@ -125,6 +128,7 @@ class AuthConfig(BaseModel):
     client_id: str | None = None
     audience: str | None = None
     scopes: list[str] | None = None
+    connection: str | None = None
 
 
 class Me(BaseModel):

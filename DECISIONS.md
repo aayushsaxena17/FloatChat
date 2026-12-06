@@ -2807,3 +2807,33 @@ only exception to Stage 1's withholding; writes stay with the ingestion pool.
 Alternatives: a separate admin application (rejected: PRD §9); embedding Grafana for usage
 (rejected: role model and memory); write controls on ingestion runs in the UI (deferred to a
 Stage 8 runbook follow-up).
+
+## ADR-0092 - Sign-in on FloatChat's own page, straight to Google
+
+Status: accepted under the owner's authority (ADR-0039), 2026-12-06.
+
+Context: the owner does not want users to see the provider's hosted login page, which does not
+carry FloatChat's look, and wants Google sign-in. ADR-0087 keeps the API validating the
+provider's RS256 access tokens for the registered audience; a browser app cannot hold the
+client secret Google's own token endpoint requires.
+
+Decision: Auth0 stays the issuer and Google is enabled as an Auth0 social connection. A new
+optional setting `OIDC_CONNECTION` (for example `google-oauth2`) is returned by
+`GET /v1/auth/config` as `connection`; the web app sends it on the authorize request as Auth0's
+`connection` parameter, which skips Auth0's page and opens Google's account chooser. The login
+page is FloatChat's own: the dashboard's three.js ocean (`OceanCanvas.tsx`, shared with the
+hero) behind an opaque card with a "Continue with Google" button in Google's branding. Unset,
+the page keeps its plain "Sign in" button and the provider's page (Dex in dev and CI).
+Bootstrap administrators still match by verified email; Google marks Gmail addresses verified.
+The scene (shared with the dashboard hero) now adapts to the device: multisampling only below
+1.5x pixel density, and the resolution steps down by 0.25 after two one-second windows slower
+than ~45 fps, to a floor of 0.75x, never climbing back within a visit; the size is read by the
+ResizeObserver instead of on every frame. Measured on a CPU renderer (no GPU on the build host)
+at 1440x900: 2x density 8.7 to 41.5 fps, 1x 18.5 to 25 fps; a 390x844 3x phone 28.8 to 50.5 fps.
+
+Alternatives: Google as the issuer directly (rejected: needs the client secret in the browser
+or a token-exchange backend, and Google access tokens are not JWTs for our audience); an
+embedded username and password form (rejected: Auth0 discourages cross-origin authentication
+and it brings password handling back into the app); branding Auth0's hosted page only (kept as
+the fallback for the error pages Auth0 still shows).
+

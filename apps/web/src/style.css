@@ -2815,20 +2815,35 @@ pre.json {
   }
 }
 
-/* ----- Sign-in (Stage 7) ----- */
+/* ----- Sign-in (Stage 7, ADR-0092) ----- */
+/* The dashboard's ocean fills the page; the card sits opaque on the water side. */
 .login {
-  display: grid;
-  place-items: center;
-  min-height: calc(100vh - 64px - 120px);
-  padding: 40px 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: max(calc(100svh - var(--topbar-height)), 600px);
+  padding: 40px max(var(--gutter), 8vw);
+  background: linear-gradient(
+    180deg,
+    #f9fdfe 0%,
+    #dff4fa 32%,
+    #bfe7f2 42%,
+    #0096c7 45%,
+    #0077b6 54%,
+    #023e8a 76%,
+    #03045e 100%
+  );
 }
 .login-card {
-  width: min(460px, 100%);
+  width: min(420px, 100%);
   padding: 36px 36px 32px;
   border: 1px solid var(--border);
   border-radius: 16px;
   background: var(--surface-1);
-  box-shadow: 0 18px 50px -30px rgba(3, 4, 94, 0.35);
+  box-shadow: 0 24px 60px -28px rgba(3, 4, 94, 0.55);
 }
 .login-mark {
   width: 44px;
@@ -2848,6 +2863,39 @@ pre.json {
 }
 .login-button {
   width: 100%;
+}
+.login-upstream {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  height: 48px;
+  border: 1px solid #747775;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1f1f;
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    box-shadow 150ms ease;
+}
+.login-upstream:hover {
+  background: #f6fafe;
+  box-shadow: 0 2px 8px -4px rgba(3, 4, 94, 0.35);
+}
+.login-upstream:focus-visible {
+  outline: 2px solid var(--focus, #0077b6);
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  .login {
+    justify-content: center;
+    align-items: flex-end;
+    padding-bottom: 32px;
+  }
 }
 .login-note {
   margin-top: 14px;
