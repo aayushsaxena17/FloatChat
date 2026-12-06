@@ -2745,6 +2745,11 @@ OpenTelemetry 1.45.2 / 0.66b2, pydantic-settings 2.14.2, vite 7.3.8, react-route
 database image now installs PostGIS 3.6.4 from the PGDG archive with an exact version: the live
 repository had moved to a 3.7.0 build for newer 17.x servers that fails to load on the pinned
 17.6 server (`undefined symbol: heap_datum_check`), which broke every fresh image build.
+Once Trivy ran again it failed on fixed Debian packages in the pinned Python and Node bases (47
+in the API image, 7 critical) and on the `uv` binary left in the API image. Both images now run
+`apt-get upgrade` at build time, and the API image removes `uv` after installing the
+environment; nothing runs it at runtime. Base digests stay pinned; the upgrade step trades
+byte-for-byte reproducible builds for current security fixes.
 
 ## ADR-0090 - OpenTelemetry end to end: SDK, Jaeger and Prometheus in the dev stack, queue propagation, metrics and alerts
 

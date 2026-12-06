@@ -41,6 +41,11 @@ def integration_directory(project: str) -> Iterator[Path]:
     yield private
 
 
+def signed_in(url: str) -> urllib.request.Request:
+    """A GET with the researcher's bearer token: every route but health needs one (ADR-0087)."""
+    return urllib.request.Request(url, headers=bearer_headers())
+
+
 def jobs_api(api_port: int, path: str, body: dict[str, object] | None = None) -> dict[str, Any]:
     request = urllib.request.Request(
         f"http://127.0.0.1:{api_port}{path}",
@@ -227,13 +232,13 @@ def main() -> None:
             # Stage 2: the catalogue answers on an empty database; coverage reports the absence
             # of an ingestion environment as a registered error, never a stack trace.
             with urllib.request.urlopen(
-                f"http://127.0.0.1:{api_port}/v1/catalog/parameters", timeout=10
+                signed_in(f"http://127.0.0.1:{api_port}/v1/catalog/parameters"), timeout=10
             ) as response:
                 assert response.status == 200
                 assert json.loads(response.read())["plan_schema"] == "stage2-plan-v1"
             try:
                 urllib.request.urlopen(
-                    f"http://127.0.0.1:{api_port}/v1/catalog/coverage", timeout=10
+                    signed_in(f"http://127.0.0.1:{api_port}/v1/catalog/coverage"), timeout=10
                 )
                 raise AssertionError("coverage answered without an environment")
             except urllib.error.HTTPError as error:
@@ -250,8 +255,10 @@ def main() -> None:
             compose("restart", "api")
             wait_ready(ready_url, 60)
             with urllib.request.urlopen(
-                f"http://127.0.0.1:{api_port}/v1/profiles?region=Arabian%20Sea"
-                "&start=2025-01-01T00:00:00Z&end=2025-02-01T00:00:00Z&depth_max=100",
+                signed_in(
+                    f"http://127.0.0.1:{api_port}/v1/profiles?region=Arabian%20Sea"
+                    "&start=2025-01-01T00:00:00Z&end=2025-02-01T00:00:00Z&depth_max=100"
+                ),
                 timeout=10,
             ) as response:
                 listing = json.loads(response.read())
