@@ -22,6 +22,10 @@ class QueryLimits(BaseSettings):
     warm_cache_on_start: bool = True
     warm_cache_seconds: float = Field(default=600.0, gt=0, le=7200)
     nearest_radius_km: float = Field(default=2000.0, gt=0, le=20_000)
+    # Stage 7 (ADR-0088): a bounding box larger than this (degrees of longitude times degrees
+    # of latitude) is unbounded; named regions are curated and exempt. The default admits the
+    # benchmark's whole-basin boxes; quotas lower it per role or account.
+    area_deg2: float = Field(default=20_000.0, gt=0, le=64_800)
     nearest_k: int = Field(default=100, ge=1, le=10_000)
     chart_points_per_series: int = Field(default=5000, ge=1, le=1_000_000)
     chart_series: int = Field(default=20, ge=1, le=1000)

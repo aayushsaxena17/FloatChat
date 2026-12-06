@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clientId, parseSse, streamMessage } from "./client";
+import { parseSse, streamMessage } from "./client";
+import { setAccessToken } from "../auth/session";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -26,23 +27,16 @@ describe("parseSse", () => {
   });
 });
 
-describe("clientId", () => {
-  it("is generated once and reused", () => {
-    const first = clientId();
-    expect(first).toMatch(/^[A-Za-z0-9._:-]{1,64}$/);
-    expect(clientId()).toBe(first);
-  });
-});
-
 describe("streamMessage", () => {
-  it("posts with the client header and delivers events in order", async () => {
+  it("posts with the bearer and delivers events in order", async () => {
+    setAccessToken("token-1");
     const body =
       'event: conversation\ndata: {"conversation_id": "c1", "user_message": {"id": "u1"}}\n\n' +
       'event: message\ndata: {"id": "m1", "kind": "answer"}\n\n';
     const fetch = vi.fn(async (_url: string, init?: RequestInit) => {
-      expect(
-        (init?.headers as Record<string, string>)["X-FloatChat-Client"],
-      ).toBe(clientId());
+      expect((init?.headers as Record<string, string>).Authorization).toBe(
+        "Bearer token-1",
+      );
       expect((init?.headers as Record<string, string>).Accept).toBe(
         "text/event-stream",
       );

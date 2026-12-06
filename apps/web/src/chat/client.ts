@@ -1,11 +1,10 @@
-// Chat API client (plan W6): the client identifier, the conversation reads and the streamed
-// message over fetch. EventSource cannot POST, so the server-sent events are parsed here.
+// Chat API client (plan W6): the conversation reads and the streamed
+// message over fetch. EventSource cannot POST or send the bearer, so the server-sent events are
+// parsed here.
 import { ApiError, buildUrl, CORRELATION_HEADER } from "../api/client";
 import type { components } from "../api/schema";
+import { authHeaders, notifyUnauthenticated } from "../auth/session";
 import type { QueryResponse } from "../api/types";
-
-export const CLIENT_HEADER = "X-FloatChat-Client";
-const CLIENT_KEY = "floatchat.client";
 
 export type ChatMessage = components["schemas"]["ChatMessage"];
 export type ChatConversation = components["schemas"]["ChatConversation"];
@@ -66,31 +65,13 @@ export function payloadOf(message: ChatMessage): MessagePayload {
   return (message.payload ?? {}) as MessagePayload;
 }
 
-function randomId(): string {
-  if (typeof crypto !== "undefined" && "randomUUID" in crypto)
-    return crypto.randomUUID();
-  return `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-}
-
-/** The opaque client identifier (ADR-0072), kept per browser; Stage 7 maps it to a user. */
-export function clientId(): string {
-  try {
-    const stored = localStorage.getItem(CLIENT_KEY);
-    if (stored && /^[A-Za-z0-9._:-]{1,64}$/.test(stored)) return stored;
-    const fresh = randomId();
-    localStorage.setItem(CLIENT_KEY, fresh);
-    return fresh;
-  } catch {
-    return randomId();
-  }
-}
-
 function headers(extra: Record<string, string> = {}): Record<string, string> {
-  return { Accept: "application/json", [CLIENT_HEADER]: clientId(), ...extra };
+  return { Accept: "application/json", ...authHeaders(), ...extra };
 }
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
+    if (response.status === 401) notifyUnauthenticated();
     const parsed: unknown = await response.json().catch(() => null);
     const envelope =
       parsed && typeof parsed === "object" && "error" in parsed

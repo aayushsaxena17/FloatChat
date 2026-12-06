@@ -4,7 +4,7 @@ Every error that can reach a client carries one of these codes; messages are fix
 built from plan field names, never from request values, SQL, object keys or exception text.
 """
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 
@@ -56,7 +56,12 @@ REGISTRY = MappingProxyType(
             "The assistant has used today's budget. It resumes at 00:00 UTC.",
         ),
         "chat_limit": (422, "The conversation or message exceeds a chat limit."),
-        "client_required": (400, "The X-FloatChat-Client header is required."),
+        # Stage 7 (ADR-0087, ADR-0088): identity and quotas.
+        "unauthenticated": (401, "Sign in to use FloatChat."),
+        "forbidden": (403, "Your role does not allow this action."),
+        "account_disabled": (403, "This account is disabled."),
+        "auth_unavailable": (503, "Sign-in is not available right now; try again shortly."),
+        "quota_exceeded": (429, "You have reached a usage limit; see Retry-After."),
         # Stage 5 (ADR-0079, ADR-0081): jobs and export artefacts.
         "job_not_found": (404, "The job does not exist or belongs to another client."),
         "job_conflict": (409, "The job cannot be changed in its current state."),
@@ -87,7 +92,12 @@ class QueryError(Exception):
     """A client-visible failure with a registered code; safe to serialize as is."""
 
     def __init__(
-        self, code: str, details: Sequence[Detail] = (), message: str | None = None
+        self,
+        code: str,
+        details: Sequence[Detail] = (),
+        message: str | None = None,
+        *,
+        headers: Mapping[str, str] | None = None,
     ) -> None:
         if code not in REGISTRY:
             raise ValueError("unregistered error code")
@@ -95,6 +105,8 @@ class QueryError(Exception):
         self.code = code
         self.details = tuple(details)
         self.message = message
+        # Stage 7 (ADR-0088): quota rejections carry Retry-After and the rate-limit headers.
+        self.headers: dict[str, str] = dict(headers or {})
 
     @property
     def status(self) -> int:

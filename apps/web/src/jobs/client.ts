@@ -1,9 +1,9 @@
 // Jobs API client (Stage 5, ADR-0079, ADR-0081): export creation, job reads, cancellation and
-// the progress stream. Jobs are scoped to the browser's client identifier, the same one the
-// chat uses, so the stream is read over fetch (EventSource cannot send the header).
+// the progress stream. Jobs are scoped to the signed-in account (Stage 7), so the stream is
+// read over fetch (EventSource cannot send the bearer).
 import { ApiError, buildUrl, CORRELATION_HEADER } from "../api/client";
 import type { components } from "../api/schema";
-import { CLIENT_HEADER, clientId } from "../chat/client";
+import { authHeaders, notifyUnauthenticated } from "../auth/session";
 
 export type JobRecord = components["schemas"]["JobRecord"];
 export type JobChunkRecord = components["schemas"]["JobChunkRecord"];
@@ -19,11 +19,12 @@ export interface JobEvent {
 }
 
 function headers(extra: Record<string, string> = {}): Record<string, string> {
-  return { Accept: "application/json", [CLIENT_HEADER]: clientId(), ...extra };
+  return { Accept: "application/json", ...authHeaders(), ...extra };
 }
 
 async function readJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
+    if (response.status === 401) notifyUnauthenticated();
     const parsed: unknown = await response.json().catch(() => null);
     const envelope =
       parsed && typeof parsed === "object" && "error" in parsed

@@ -19,6 +19,7 @@ from floatchat_core.ingestion.processor import Processor
 from floatchat_core.ingestion.repository import Authority, Repository
 from floatchat_core.ingestion.source import RecordedSource, Source
 from floatchat_core.ingestion.states import ACQUIRE_STATES, PROCESS_STATES, TERMINAL
+from floatchat_core.telemetry import context_from, tracer
 
 from .queue import issue
 
@@ -174,6 +175,7 @@ def process_ticket(
     repository: Repository | None = None
     budget: Repository | None = None
     authority = None
+    span = None
     try:
         if kind not in KINDS:
             raise Rejection("invalid_ticket_kind")
@@ -195,6 +197,12 @@ def process_ticket(
         if authority is None:
             return "duplicate_delivery"
         current = repository.run(run)
+        # Stage 7 (ADR-0090): the ticket continues the trace of the job that admitted the run.
+        span = tracer("floatchat.ingestion").start_span(
+            f"ingestion.{kind}",
+            context=context_from(current.get("trace_context")),
+            attributes={"run.id": str(run), "chunk.id": str(chunk)},
+        )
         if current["environment_id"] != configuration.environment:
             raise Rejection("unsafe_environment")
         inputs = repository.input(run)
@@ -281,6 +289,8 @@ def process_ticket(
             else "failed"
         )
     finally:
+        if span is not None:
+            span.end()
         if budget is not None:
             budget.close()
         if repository is not None:

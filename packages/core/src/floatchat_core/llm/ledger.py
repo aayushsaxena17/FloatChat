@@ -29,6 +29,7 @@ class CallRecord:
     conversation_id: str | None = None
     message_id: str | None = None
     correlation_id: str | None = None
+    account_id: str | None = None
 
     @property
     def tokens(self) -> int:
@@ -50,6 +51,7 @@ class CallRecord:
             "latency_ms": self.latency_ms,
             "status": self.status,
             "error_code": self.error_code,
+            "account_id": self.account_id,
             "conversation_id": self.conversation_id,
             "message_id": self.message_id,
             "correlation_id": self.correlation_id,
@@ -67,6 +69,8 @@ class Ledger(Protocol):
     def record(self, call: CallRecord) -> None: ...
 
     def totals(self, day: date) -> DailyTotals: ...
+
+    def account_totals(self, account_id: str, day: date) -> DailyTotals: ...
 
 
 def today(clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> date:
@@ -88,11 +92,20 @@ class MemoryLedger:
     def totals(self, day: date) -> DailyTotals:
         with self._lock:
             rows = [call for when, call in self.calls if when == day]
-        return DailyTotals(
-            round(sum(call.estimated_usd for call in rows), 6),
-            sum(call.tokens for call in rows),
-            len(rows),
-        )
+        return _totals(rows)
+
+    def account_totals(self, account_id: str, day: date) -> DailyTotals:
+        with self._lock:
+            rows = [c for when, c in self.calls if when == day and c.account_id == account_id]
+        return _totals(rows)
+
+
+def _totals(rows: list[CallRecord]) -> DailyTotals:
+    return DailyTotals(
+        round(sum(call.estimated_usd for call in rows), 6),
+        sum(call.tokens for call in rows),
+        len(rows),
+    )
 
 
 class PostgresLedger:
@@ -106,10 +119,11 @@ class PostgresLedger:
             "INSERT INTO app.llm_call(feature, provider, model, model_version, prompt_version,"
             " input_tokens, output_tokens, thinking_tokens, estimated_usd, pricing_version,"
             " priced_as_default, latency_ms, status, error_code, conversation_id, message_id,"
-            " correlation_id) VALUES (:feature, :provider, :model, :model_version,"
+            " correlation_id, account_id) VALUES (:feature, :provider, :model, :model_version,"
             " :prompt_version, :input_tokens, :output_tokens, :thinking_tokens, :estimated_usd,"
             " :pricing_version, :priced_as_default, :latency_ms, :status, :error_code,"
-            " CAST(:conversation_id AS uuid), CAST(:message_id AS uuid), :correlation_id)"
+            " CAST(:conversation_id AS uuid), CAST(:message_id AS uuid), :correlation_id,"
+            " CAST(:account_id AS uuid))"
         )
         with self.engine.begin() as connection:
             connection.execute(statement, call.as_dict())
@@ -121,4 +135,16 @@ class PostgresLedger:
         )
         with self.engine.connect() as connection:
             usd, tokens, calls = connection.execute(statement, {"day": day}).one()
+        return DailyTotals(float(usd), int(tokens), int(calls))
+
+    def account_totals(self, account_id: str, day: date) -> DailyTotals:
+        statement = text(
+            "SELECT coalesce(sum(estimated_usd), 0), coalesce(sum(input_tokens + output_tokens"
+            " + thinking_tokens), 0), count(*) FROM app.llm_call"
+            " WHERE day = :day AND account_id = CAST(:account AS uuid)"
+        )
+        with self.engine.connect() as connection:
+            usd, tokens, calls = connection.execute(
+                statement, {"day": day, "account": account_id}
+            ).one()
         return DailyTotals(float(usd), int(tokens), int(calls))

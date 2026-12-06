@@ -23,6 +23,7 @@ from ..query.limits import QueryLimits
 from ..query.plan import QueryPlan, validate_plan
 from ..rag.corpus import CONTEXT_TYPES, catalogue_summary
 from ..rag.retriever import Hit, Retriever
+from ..telemetry import meters
 from . import narrate
 from .classify import GREETING_TEXT, classify
 from .prompts import (
@@ -342,6 +343,7 @@ class ChatService:
             plan = validate_plan(document, self.limits)
             resolve_geography(plan.geography)
         except QueryError as error:
+            meters.plan_validation_failure("chat")
             details = [detail.as_dict() for detail in error.details]
             if _span_only(details) and _geography_resolves(document):
                 # Stage 5 (ADR-0081): a plan that fails only the synchronous span bound is
@@ -465,6 +467,7 @@ class ChatService:
         conversation_id: str | None,
         text: str,
         correlation_id: str | None = None,
+        token_cap: int | None = None,
     ) -> Iterator[Event]:
         text = text.strip()
         if not text or len(text) > MESSAGE_CHARS:
@@ -478,7 +481,13 @@ class ChatService:
         if conversation is None:
             conversation = self.store.create(client_id, text)
         user_message = self.store.append(conversation.id, "user", "user", text, {}, correlation_id)
-        context = CallContext(conversation.id, user_message.id, correlation_id)
+        context = CallContext(
+            conversation.id,
+            user_message.id,
+            correlation_id,
+            account_id=client_id,
+            token_cap=token_cap,
+        )
         yield Event(
             "conversation",
             {"conversation_id": conversation.id, "user_message": user_message.as_dict()},

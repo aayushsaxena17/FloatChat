@@ -4,6 +4,91 @@
  */
 
 export interface paths {
+    "/v1/admin/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["list_accounts_v1_admin_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/accounts/{account_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Account */
+        patch: operations["patch_account_v1_admin_accounts__account_id__patch"];
+        trace?: never;
+    };
+    "/v1/admin/ingestion/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ingestion Runs */
+        get: operations["ingestion_runs_v1_admin_ingestion_runs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/ingestion/runs/{run_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ingestion Run */
+        get: operations["ingestion_run_v1_admin_ingestion_runs__run_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Usage */
+        get: operations["usage_v1_admin_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/artefacts/{artefact_id}/download": {
         parameters: {
             query?: never;
@@ -13,6 +98,40 @@ export interface paths {
         };
         /** Download Artefact */
         get: operations["download_artefact_v1_artefacts__artefact_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Auth Config */
+        get: operations["auth_config_v1_auth_config_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Me */
+        get: operations["me_v1_auth_me_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -349,6 +468,73 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AccountList */
+        AccountList: {
+            /** Accounts */
+            accounts: components["schemas"]["AccountRecord"][];
+            /** Defaults */
+            defaults: {
+                [key: string]: {
+                    [key: string]: unknown;
+                };
+            };
+            /** Roles */
+            roles: string[];
+        };
+        /** AccountPatch */
+        AccountPatch: {
+            /** Disabled */
+            disabled?: boolean | null;
+            /** Quota Overrides */
+            quota_overrides?: {
+                [key: string]: number;
+            } | null;
+            /** Role */
+            role?: string | null;
+        };
+        /** AccountRecord */
+        AccountRecord: {
+            /** Created At */
+            created_at?: string | null;
+            /**
+             * Disabled
+             * @default false
+             */
+            disabled: boolean;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /** Id */
+            id: string;
+            /** Last Seen At */
+            last_seen_at?: string | null;
+            /** Policy */
+            policy?: {
+                [key: string]: unknown;
+            };
+            /** Quota Overrides */
+            quota_overrides?: {
+                [key: string]: unknown;
+            };
+            /** Role */
+            role: string;
+            /** Subject */
+            subject: string;
+            /** Usage 30D */
+            usage_30d?: {
+                [key: string]: number;
+            };
+            /** Usage 7D */
+            usage_7d?: {
+                [key: string]: number;
+            };
+        };
         /** ArtefactRecord */
         ArtefactRecord: {
             /** Bytes */
@@ -381,6 +567,21 @@ export interface components {
             state: string;
         } & {
             [key: string]: unknown;
+        };
+        /** AuthConfig */
+        AuthConfig: {
+            /** Audience */
+            audience?: string | null;
+            /** Client Id */
+            client_id?: string | null;
+            /** Configured */
+            configured: boolean;
+            /** Connection */
+            connection?: string | null;
+            /** Issuer */
+            issuer?: string | null;
+            /** Scopes */
+            scopes?: string[] | null;
         };
         /** Box */
         Box: {
@@ -912,6 +1113,33 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
+        };
+        /** IngestionRunDetail */
+        IngestionRunDetail: {
+            /** Chunks */
+            chunks: {
+                [key: string]: unknown;
+            }[];
+            /** Events */
+            events: {
+                [key: string]: unknown;
+            }[];
+            /** Run */
+            run: {
+                [key: string]: unknown;
+            };
+        };
+        /** IngestionRunList */
+        IngestionRunList: {
+            /** Runs */
+            runs: {
+                [key: string]: unknown;
+            }[];
+        };
         /** JobChunkRecord */
         JobChunkRecord: {
             /** Attempts */
@@ -1034,6 +1262,24 @@ export interface components {
             version: number;
         } & {
             [key: string]: unknown;
+        };
+        /** Me */
+        Me: {
+            /** Account Id */
+            account_id: string;
+            /** Display Name */
+            display_name?: string | null;
+            /** Email */
+            email?: string | null;
+            /**
+             * Email Verified
+             * @default false
+             */
+            email_verified: boolean;
+            /** Role */
+            role: string;
+            /** Subject */
+            subject: string;
         };
         /** ProfileHeader */
         ProfileHeader: {
@@ -1252,6 +1498,34 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** UsageReport */
+        UsageReport: {
+            /** Days */
+            days: number;
+            /** Series */
+            series: {
+                [key: string]: unknown;
+            }[];
+            /** Since */
+            since: string;
+            /** Totals */
+            totals: {
+                [key: string]: number;
+            };
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Context */
+            ctx?: Record<string, never>;
+            /** Input */
+            input?: unknown;
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -1261,6 +1535,166 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_accounts_v1_admin_accounts_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    patch_account_v1_admin_accounts__account_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                account_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountRecord"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingestion_runs_v1_admin_ingestion_runs_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionRunList"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ingestion_run_v1_admin_ingestion_runs__run_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IngestionRunDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    usage_v1_admin_usage_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageReport"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_artefact_v1_artefacts__artefact_id__download_get: {
         parameters: {
             query?: {
@@ -1380,6 +1814,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    auth_config_v1_auth_config_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfig"];
+                };
+            };
+        };
+    };
+    me_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
                 };
             };
         };
@@ -1578,9 +2052,7 @@ export interface operations {
     list_conversations_v1_chat_conversations_get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1672,9 +2144,7 @@ export interface operations {
     conversation_detail_v1_chat_conversations__conversation_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 conversation_id: string;
             };
@@ -1768,9 +2238,7 @@ export interface operations {
     post_message_v1_chat_messages_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -1867,7 +2335,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-FloatChat-Client"?: string | null;
                 "Idempotency-Key"?: string | null;
             };
             path?: never;
@@ -2192,9 +2659,7 @@ export interface operations {
             query?: {
                 limit?: number;
             };
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2314,7 +2779,6 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "X-FloatChat-Client"?: string | null;
                 "Idempotency-Key"?: string | null;
             };
             path?: never;
@@ -2439,9 +2903,7 @@ export interface operations {
     forecast_detail_v1_forecasts__run_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 run_id: string;
             };
@@ -2606,9 +3068,7 @@ export interface operations {
             query?: {
                 limit?: number;
             };
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -2727,9 +3187,7 @@ export interface operations {
     job_detail_v1_jobs__job_id__get: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 job_id: string;
             };
@@ -2850,9 +3308,7 @@ export interface operations {
     cancel_job_v1_jobs__job_id__cancel_post: {
         parameters: {
             query?: never;
-            header?: {
-                "X-FloatChat-Client"?: string | null;
-            };
+            header?: never;
             path: {
                 job_id: string;
             };
@@ -2980,7 +3436,6 @@ export interface operations {
                 after?: number;
             };
             header?: {
-                "X-FloatChat-Client"?: string | null;
                 "Last-Event-ID"?: string | null;
             };
             path: {

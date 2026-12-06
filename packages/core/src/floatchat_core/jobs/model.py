@@ -130,10 +130,15 @@ def parse_export_request(payload: Any) -> ExportRequest:
         raise QueryError("plan_invalid", details) from None
 
 
-def plan_for(request: ExportRequest, limits: JobLimits | None = None) -> QueryPlan:
+def plan_for(
+    request: ExportRequest, limits: JobLimits | None = None, *, area_deg2: float | None = None
+) -> QueryPlan:
     """The validated ``stage2-plan-v1`` behind an export; the span bound is the job's."""
     limits = limits or JobLimits()
-    return validate_plan(request.plan_payload(), QueryLimits(time_span_days=limits.time_span_days))
+    bounds = QueryLimits(time_span_days=limits.time_span_days)
+    if area_deg2 is not None:
+        bounds = bounds.model_copy(update={"area_deg2": area_deg2})
+    return validate_plan(request.plan_payload(), bounds)
 
 
 def _iso(value: datetime | None) -> str | None:
@@ -163,6 +168,8 @@ class Job:
     updated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     started_at: datetime | None = None
     finished_at: datetime | None = None
+    # Stage 7 (ADR-0090): the W3C traceparent of the request that created the job.
+    trace_context: str | None = None
 
     @property
     def active(self) -> bool:

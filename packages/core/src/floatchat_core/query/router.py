@@ -20,6 +20,7 @@ from sqlalchemy.sql import Select
 
 from ..ingestion.numeric import Rejection
 from ..ingestion.planning import Interval
+from ..telemetry import meters
 from . import chart, compile_duckdb, compile_sql, provenance
 from .cache import PartCache
 from .catalogue import Coverage, EnvironmentInfo, QueryCatalogue, translate_error
@@ -531,9 +532,9 @@ class QueryService:
 
     # ----- POST /v1/query ------------------------------------------------------------------
 
-    def query(self, payload: Any) -> dict[str, Any]:
+    def query(self, payload: Any, limits: QueryLimits | None = None) -> dict[str, Any]:
         started = time.monotonic()
-        plan = validate_plan(payload, self.limits)
+        plan = validate_plan(payload, limits or self.limits)
         geography = resolve_geography(plan.geography)
         environment = self.catalogue.environment()
         memo_key = ("query", dataset_version(environment), plan.plan_sha256)
@@ -560,6 +561,7 @@ class QueryService:
             result, transformation = self._aggregate_operation(plan, geography, coverage, execution)
         execution["elapsed_ms"] = round((time.monotonic() - started) * 1000, 1)
         execution["rows"] = len(result.rows)
+        meters.query_route(str(execution.get("source") or "unknown"))
         chart_spec = chart.compile_chart(plan, result, self.limits, transformation)
         record = provenance.build(
             plan=plan,

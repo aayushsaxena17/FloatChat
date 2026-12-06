@@ -1,0 +1,47 @@
+# Stage 7 (ADR-0087): the development issuer. Two static users, a public PKCE client for the
+# web app, the password grant for scripts and the Playwright login helper. Development only:
+# the passwords below are documented in docs/stage7-plan.md and are not secrets. The real
+# provider replaces this container when OIDC_ISSUER, OIDC_AUDIENCE and OIDC_CLIENT_ID are set.
+issuer: http://localhost:5556/dex
+storage:
+  type: memory
+web:
+  http: 0.0.0.0:5556
+  allowedOrigins:
+    - http://localhost:5173
+    - http://127.0.0.1:5173
+    - http://localhost:5174
+    - http://127.0.0.1:5174
+telemetry:
+  http: 0.0.0.0:5558
+expiry:
+  idTokens: 1h
+  signingKeys: 6h
+  refreshTokens:
+    validIfNotUsedFor: 168h
+    absoluteLifetime: 720h
+oauth2:
+  skipApprovalScreen: true
+  passwordConnector: local
+  responseTypes: ["code"]
+staticClients:
+  - id: floatchat-web
+    name: FloatChat (development)
+    public: true
+    redirectURIs:
+      - http://localhost:5173
+      - http://127.0.0.1:5173
+      - http://localhost:5174
+      - http://127.0.0.1:5174
+enablePasswordDB: true
+staticPasswords:
+  - email: admin@floatchat.local
+    username: admin
+    userID: 08a8684b-db88-4b73-90a9-3cd1661f5466
+    # password: floatchat-admin (development only)
+    hash: "$2b$10$S4.MnLa/g2SOIyoiwoADLuszTc7yZHbBZm914Ovp.3g.jqTpcnhKu"
+  - email: researcher@floatchat.local
+    username: researcher
+    userID: 2b6d6c51-0d9f-4d9d-9c1e-3f6a0f9b7a11
+    # password: floatchat-researcher (development only)
+    hash: "$2b$10$oqPGUnFagx7depCbX6gS8unpt1v2ZaCw.zmboHYbqE32HciiqAY3."

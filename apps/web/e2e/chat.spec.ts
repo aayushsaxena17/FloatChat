@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { signIn } from "./auth";
 
 // The integration stack runs the API with LLM_PROVIDER=offline (ADR-0069): the rule-based
 // planner answers, the interpretation panel names it, and the seeded science rows execute.
@@ -6,7 +7,7 @@ test("chat turns a question into a validated plan with an interpretation panel",
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("/chat");
+  await signIn(page, "researcher", "/chat");
   const input = page.getByLabel("Your question");
   await input.fill(
     "Monthly mean temperature in the Arabian Sea from January to March 2025 in the upper 100 dbar",

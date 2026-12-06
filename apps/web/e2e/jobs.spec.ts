@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { signIn } from "./auth";
 
 // Stage 5 (ADR-0081): the dashboard's export button creates a job for the filters; the job
 // page follows it to completion over the seeded months and shows the downloads.
@@ -6,7 +7,9 @@ test("an export job runs from the dashboard filters to a download", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto(
+  await signIn(
+    page,
+    "researcher",
     "/dashboard?region=Arabian%20Sea&start=2025-01-01&end=2025-03-01&depth_min=0&depth_max=100&qc=science_ready",
   );
   const button = page.getByRole("button", { name: "Export filtered dataset" });

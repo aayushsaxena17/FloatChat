@@ -438,12 +438,18 @@ export function mountOceanScene(
   options: OceanSceneOptions,
 ): () => void {
   const disposers: Array<() => void> = [];
+  const deviceRatio = window.devicePixelRatio || 1;
   const renderer = new WebGLRenderer({
-    antialias: true,
+    // On dense screens the pixels already smooth the edges; multisampling there costs a
+    // weak GPU more than it shows.
+    antialias: deviceRatio < 1.5,
     alpha: true,
     powerPreference: "low-power",
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  // The resolution starts at most 1.5x and steps down while frames run slow (see `loop`).
+  const ratioFloor = Math.min(deviceRatio, 0.75);
+  let ratio = Math.min(deviceRatio, 1.5);
+  renderer.setPixelRatio(ratio);
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -866,15 +872,48 @@ export function mountOceanScene(
     }
   };
 
+  // Frame pacing in one-second windows. Two slow windows in a row (under ~45 fps) lower
+  // the resolution a step, down to the floor; it never climbs back within a visit, so a weak
+  // GPU settles instead of oscillating. Each resume starts after a warm-up, so the pause
+  // itself, shader compilation and the model's arrival are not counted.
+  const SLOW_FRAME_MS = 22;
+  const WARM_UP_MS = 1500;
+  let windowStart = 0;
+  let windowFrames = 0;
+  let slowWindows = 0;
+  const pace = (now: number) => {
+    if (ratio <= ratioFloor) return;
+    if (windowStart === 0 || now < windowStart) {
+      if (windowStart === 0) windowStart = now + WARM_UP_MS;
+      return;
+    }
+    windowFrames += 1;
+    if (now - windowStart < 1000) return;
+    const average = (now - windowStart) / windowFrames;
+    slowWindows = average > SLOW_FRAME_MS ? slowWindows + 1 : 0;
+    windowStart = now;
+    windowFrames = 0;
+    if (slowWindows < 2) return;
+    slowWindows = 0;
+    ratio = Math.max(ratioFloor, ratio - 0.25);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(width, height, false);
+  };
+
   const loop = (now: number) => {
     frame = 0;
     if (!visible || document.hidden) return;
-    resize();
+    // Without a ResizeObserver the size is checked every frame; with one, only on change.
+    if (typeof ResizeObserver !== "function") resize();
     draw((now - started) / 1000);
+    pace(now);
     frame = requestAnimationFrame(loop);
   };
   const resume = () => {
     if (frame || options.still || !visible || document.hidden) return;
+    windowStart = 0;
+    windowFrames = 0;
+    slowWindows = 0;
     started += performance.now() - paused;
     frame = requestAnimationFrame(loop);
   };

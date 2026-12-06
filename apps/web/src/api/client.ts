@@ -2,6 +2,7 @@
 // `fetch`, builds URLs under /v1 and types every response from the generated `schema.d.ts`
 // (regenerate with `pnpm --filter @floatchat/web generate:api`).
 import type { components, paths } from "./schema";
+import { authHeaders, notifyUnauthenticated } from "../auth/session";
 
 export const API_PREFIX = "/v1";
 export const CORRELATION_HEADER = "X-Correlation-ID";
@@ -102,7 +103,10 @@ async function request<T>(
   options: RequestOptions,
   body?: unknown,
 ): Promise<T> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    ...authHeaders(),
+  };
   if (options.correlationId)
     headers[CORRELATION_HEADER] = options.correlationId;
   const init: RequestInit = { method, headers, signal: options.signal };
@@ -112,6 +116,7 @@ async function request<T>(
   }
   const response = await fetch(url, init);
   if (!response.ok) {
+    if (response.status === 401) notifyUnauthenticated();
     const parsed: unknown = await response.json().catch(() => null);
     throw new ApiError(
       response.status,
@@ -180,4 +185,19 @@ export function postQuery(
   options: RequestOptions = {},
 ): Promise<QueryResponse> {
   return request("POST", buildUrl("/query"), options, plan);
+}
+
+export type AuthConfig = components["schemas"]["AuthConfig"];
+export type Me = components["schemas"]["Me"];
+
+/** Public: which provider the browser signs in with (Stage 7, ADR-0087). */
+export function getAuthConfig(
+  options: RequestOptions = {},
+): Promise<AuthConfig> {
+  return request("GET", buildUrl("/auth/config"), options);
+}
+
+/** The signed-in account and role as the API decided them. */
+export function getMe(options: RequestOptions = {}): Promise<Me> {
+  return request("GET", buildUrl("/auth/me"), options);
 }

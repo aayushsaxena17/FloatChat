@@ -28,6 +28,7 @@
     "clsx": "2.1.1",
     "lucide-react": "1.55.0",
     "maplibre-gl": "6.13.0",
+    "oidc-client-ts": "3.5.0",
     "plotly.js-cartesian-dist-min": "4.1.2",
     "react": "19.2.0",
     "react-dom": "19.2.0",

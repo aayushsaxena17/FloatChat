@@ -8,18 +8,26 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 from floatchat_api.main import create_app
+from floatchat_core.auth.testing import FakeIssuer
 from floatchat_core.chat.store import MemoryStore
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "stage2"))
 from test_api import FakeService  # noqa: E402  (the Stage 2 query-service double)
 
-HEADER = "X-FloatChat-Client"
+ISSUER = FakeIssuer()
+HEADERS = ISSUER.headers("browser-1")
+OTHER = ISSUER.headers("browser-2")
 QUESTION = "monthly mean temperature in the Arabian Sea in Q1 2025 in the upper 100 dbar"
 
 
 @pytest.fixture
 def client(service, store):
-    app = create_app(query_service=FakeService(), chat_service=service, chat_store=store)
+    app = create_app(
+        query_service=FakeService(),
+        chat_service=service,
+        chat_store=store,
+        authenticator=ISSUER.authenticator(),
+    )
     with TestClient(app) as test_client:
         yield test_client
 
@@ -34,16 +42,16 @@ def parse_sse(text: str) -> list[tuple[str, dict]]:
     return events
 
 
-def test_client_header_is_required(client):
+def test_a_token_is_required(client):
     response = client.post("/v1/chat/messages", json={"text": "hi"})
-    assert response.status_code == 400
-    assert response.json()["error"]["code"] == "client_required"
-    response = client.get("/v1/chat/conversations", headers={HEADER: "bad header!"})
-    assert response.status_code == 400
+    assert response.status_code == 401
+    assert response.json()["error"]["code"] == "unauthenticated"
+    response = client.get("/v1/chat/conversations", headers={"Authorization": "Bearer nope"})
+    assert response.status_code == 401
 
 
 def test_json_answer_and_history(client):
-    headers = {HEADER: "browser-1", "X-Correlation-ID": "chat-1"}
+    headers = {**HEADERS, "X-Correlation-ID": "chat-1"}
     response = client.post("/v1/chat/messages", json={"text": QUESTION}, headers=headers)
     assert response.status_code == 200, response.text
     body = response.json()
@@ -59,7 +67,7 @@ def test_json_answer_and_history(client):
     detail = client.get(f"/v1/chat/conversations/{conversation_id}", headers=headers).json()
     assert [row["kind"] for row in detail["messages"]] == ["user", "answer"]
     # Another client sees nothing of it.
-    other = {HEADER: "browser-2"}
+    other = OTHER
     assert client.get("/v1/chat/conversations", headers=other).json()["conversations"] == []
     assert client.get(f"/v1/chat/conversations/{conversation_id}", headers=other).status_code == 404
     assert client.get("/v1/chat/conversations/not-a-uuid", headers=headers).status_code == 404
@@ -73,7 +81,7 @@ def test_json_answer_and_history(client):
 
 
 def test_sse_stream_event_order(client):
-    headers = {HEADER: "browser-1", "Accept": "text/event-stream"}
+    headers = {**HEADERS, "Accept": "text/event-stream"}
     with client.stream(
         "POST", "/v1/chat/messages", json={"text": QUESTION}, headers=headers
     ) as response:
@@ -97,14 +105,15 @@ def test_answer_is_stored_even_when_the_client_disconnects_mid_stream(client, st
     live on 2026-10-13: a planned answer was never stored)."""
     import time
 
-    headers = {HEADER: "browser-1", "Accept": "text/event-stream"}
+    headers = {**HEADERS, "Accept": "text/event-stream"}
     with client.stream(
         "POST", "/v1/chat/messages", json={"text": QUESTION}, headers=headers
     ) as response:
         first = next(response.iter_lines())
         assert first.startswith("event: conversation")
         # Leave the context: the client stops reading and the stream is closed.
-    conversation = store.list_for("browser-1")[0]
+    account = client.get("/v1/auth/me", headers=HEADERS).json()["account_id"]
+    conversation = store.list_for(account)[0]
     deadline = time.monotonic() + 10
     while time.monotonic() < deadline:
         rows = store.messages(conversation.id)
@@ -116,7 +125,7 @@ def test_answer_is_stored_even_when_the_client_disconnects_mid_stream(client, st
 
 
 def test_clarification_and_unsupported_over_json(client):
-    headers = {HEADER: "browser-1"}
+    headers = HEADERS
     response = client.post(
         "/v1/chat/messages", json={"text": "temperature in BoB"}, headers=headers
     )
@@ -155,18 +164,21 @@ def test_json_error_keeps_the_pipeline_message(engine, retriever, store):
         Busy(), LlmSettings(provider="gemini", retries=0), MemoryLedger(), sleep=lambda s: None
     )
     service = ChatService(engine, wrapped, retriever, store)
-    app = create_app(query_service=FakeService(), chat_service=service, chat_store=store)
+    app = create_app(
+        query_service=FakeService(),
+        chat_service=service,
+        chat_store=store,
+        authenticator=ISSUER.authenticator(),
+    )
     with TestClient(app) as client:
-        response = client.post(
-            "/v1/chat/messages", json={"text": QUESTION}, headers={HEADER: "browser-1"}
-        )
+        response = client.post("/v1/chat/messages", json={"text": QUESTION}, headers=HEADERS)
     assert response.status_code == 503
     body = response.json()["error"]
     assert body["code"] == "llm_unavailable" and "overloaded" in body["message"]
 
 
 def test_request_validation(client):
-    headers = {HEADER: "browser-1"}
+    headers = HEADERS
     assert client.post("/v1/chat/messages", json={"text": ""}, headers=headers).status_code == 400
     assert client.post("/v1/chat/messages", json={"txt": "x"}, headers=headers).status_code == 400
     assert (
@@ -181,9 +193,11 @@ def test_llm_unavailable_leaves_the_rest_of_the_api_working(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "")  # the .env.example default
     monkeypatch.setenv("LLM_PROVIDER", "gemini")
     store = MemoryStore()
-    app = create_app(query_service=FakeService(), chat_store=store)
-    with TestClient(app) as client:
-        headers = {HEADER: "browser-1"}
+    app = create_app(
+        query_service=FakeService(), chat_store=store, authenticator=ISSUER.authenticator()
+    )
+    with TestClient(app, headers=HEADERS) as client:
+        headers = HEADERS
         response = client.post("/v1/chat/messages", json={"text": QUESTION}, headers=headers)
         assert response.status_code == 503
         body = response.json()["error"]
@@ -209,4 +223,4 @@ def test_openapi_documents_the_chat_routes(client):
     schema = client.get("/openapi.json").json()
     assert "/v1/chat/messages" in schema["paths"]
     assert "/v1/chat/conversations/{conversation_id}" in schema["paths"]
-    assert schema["info"]["version"] == "0.5.0"
+    assert schema["info"]["version"] == "0.6.0"

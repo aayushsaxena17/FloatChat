@@ -22,6 +22,7 @@ from scripts.dev import (
     docker_command,
     wait_ready,
 )
+from scripts.dev_token import bearer_headers
 from scripts.security.scan import restrict
 
 
@@ -44,7 +45,7 @@ def jobs_api(api_port: int, path: str, body: dict[str, object] | None = None) ->
     request = urllib.request.Request(
         f"http://127.0.0.1:{api_port}{path}",
         data=None if body is None else json.dumps(body).encode(),
-        headers={"Content-Type": "application/json", "X-FloatChat-Client": "ci"},
+        headers={"Content-Type": "application/json", **bearer_headers()},
         method="GET" if body is None else "POST",
     )
     with urllib.request.urlopen(request, timeout=60) as response:
@@ -178,9 +179,13 @@ def main() -> None:
             # Stage 4 (ADR-0069): the disposable project opts into the rule-based provider so
             # the chat scenario runs without a key; the interpretation panel names it.
             LLM_PROVIDER="offline",
+            # Stage 7 (ADR-0087): the browser and the scripts sign in through the project's Dex,
+            # whose issuer is fixed at localhost:5556.
+            DEX_PORT="5556",
             GEMINI_API_KEY="",
             OPENAI_API_KEY="",
         )
+        os.environ["DEX_PORT"] = "5556"
         command = [
             docker,
             "compose",
@@ -264,7 +269,7 @@ def main() -> None:
                         "March 2025 in the upper 100 dbar"
                     }
                 ).encode(),
-                headers={"Content-Type": "application/json", "X-FloatChat-Client": "ci"},
+                headers={"Content-Type": "application/json", **bearer_headers()},
                 method="POST",
             )
             with urllib.request.urlopen(chat_request, timeout=60) as response:

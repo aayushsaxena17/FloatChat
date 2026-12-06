@@ -1,0 +1,35 @@
+# Stage 7 (ADR-0090): the four alerts of the build prompt (PRD section 18.4 subset). They are
+# visible on the Prometheus alerts page; routing to a channel (Alertmanager) is Stage 8.
+groups:
+  - name: floatchat
+    rules:
+      - alert: IngestionStale
+        expr: (time() - max(floatchat_ingestion_last_success_seconds)) > 26 * 3600
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: No completed daily ingestion for more than 26 hours
+      - alert: QueueAgeHigh
+        expr: max by (queue) (floatchat_queue_oldest_age_seconds) > 600
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: The oldest queued job has waited more than 10 minutes
+      - alert: JobFailureSpike
+        expr: |
+          sum(increase(floatchat_jobs_finished_total{state="failed"}[15m]))
+            / clamp_min(sum(increase(floatchat_jobs_finished_total[15m])), 1) > 0.25
+            and sum(increase(floatchat_jobs_finished_total[15m])) >= 4
+        for: 5m
+        labels: { severity: critical }
+        annotations:
+          summary: More than a quarter of the jobs finished in the last 15 minutes failed
+      - alert: LlmStructuredOutputFailures
+        expr: |
+          sum(increase(floatchat_llm_structured_failures_total[15m]))
+            / clamp_min(sum(increase(floatchat_llm_calls_total[15m])), 1) > 0.2
+            and sum(increase(floatchat_llm_calls_total[15m])) >= 5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: The assistant's structured outputs are failing validation

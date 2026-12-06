@@ -14,14 +14,13 @@ from queue import Queue
 from threading import Lock, Thread
 from typing import Any
 
-from fastapi import APIRouter, FastAPI, Header, Request
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import StreamingResponse
 from floatchat_core.chat.pipeline import ChatService, Event
 from floatchat_core.chat.store import (
     ConversationStore,
     PostgresStore,
     app_engine_from_url,
-    validate_client,
     validate_conversation_id,
 )
 from floatchat_core.config import Settings
@@ -33,10 +32,12 @@ from floatchat_core.rag.retriever import PgVectorRetriever
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import iterate_in_threadpool, run_in_threadpool
 
-from floatchat_api.query_api import ERRORS, QueryRuntime, correlation_id
+from floatchat_api.auth_api import principal
+from floatchat_api.correlation import correlation_id
+from floatchat_api.query_api import ERRORS, QueryRuntime
+from floatchat_api.quota_api import QuotaRuntime, policy_for
 
 log = logging.getLogger("floatchat.api.chat")
-CLIENT_HEADER = "X-FloatChat-Client"
 
 
 class _Loose(BaseModel):
@@ -182,19 +183,15 @@ def detached_stream(events: Iterator[Event], identifier: str) -> Iterator[str]:
         yield sse(event)
 
 
-def install_chat(app: FastAPI, runtime: ChatRuntime) -> None:
+def install_chat(app: FastAPI, runtime: ChatRuntime, quotas: QuotaRuntime | None = None) -> None:
     router = APIRouter(prefix="/v1/chat", responses=ERRORS)
-
-    def _client(value: str | None) -> str:
-        return validate_client(value)
 
     @router.post("/messages", response_model=ChatAnswer, response_model_exclude_unset=True)
     async def post_message(
         request: Request,
         body: ChatMessageRequest,
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
     ) -> Any:
-        client = _client(x_floatchat_client)
+        client = principal(request).account_id
         conversation = (
             None if body.conversation_id is None else validate_conversation_id(body.conversation_id)
         )
@@ -207,6 +204,7 @@ def install_chat(app: FastAPI, runtime: ChatRuntime) -> None:
             conversation_id=conversation,
             text=body.text,
             correlation_id=identifier,
+            token_cap=policy_for(request, quotas).llm_tokens_per_day or None,
         )
         if "text/event-stream" in request.headers.get("accept", ""):
             # The pipeline runs in its own thread and stores every message it produces; the
@@ -239,10 +237,8 @@ def install_chat(app: FastAPI, runtime: ChatRuntime) -> None:
     @router.get(
         "/conversations", response_model=ConversationList, response_model_exclude_unset=True
     )
-    async def list_conversations(
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
-    ) -> Any:
-        client = _client(x_floatchat_client)
+    async def list_conversations(request: Request) -> Any:
+        client = principal(request).account_id
         store = await run_in_threadpool(runtime.store)
         rows = await run_in_threadpool(store.list_for, client)
         return {"conversations": [row.as_dict() for row in rows]}
@@ -254,9 +250,9 @@ def install_chat(app: FastAPI, runtime: ChatRuntime) -> None:
     )
     async def conversation_detail(
         conversation_id: str,
-        x_floatchat_client: str | None = Header(default=None, alias=CLIENT_HEADER),
+        request: Request,
     ) -> Any:
-        client = _client(x_floatchat_client)
+        client = principal(request).account_id
         identifier = validate_conversation_id(conversation_id)
         store = await run_in_threadpool(runtime.store)
         conversation = await run_in_threadpool(store.get, client, identifier)

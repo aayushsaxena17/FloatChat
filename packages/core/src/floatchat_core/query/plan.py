@@ -206,6 +206,16 @@ def _rules(plan: QueryPlan, limits: QueryLimits) -> list[Detail]:
             details.append(Detail("geography", "invalid_geography", "south must be below north"))
         if geography.west == geography.east:
             details.append(Detail("geography", "invalid_geography", "west equals east"))
+        width = (geography.east - geography.west) % 360
+        height = geography.north - geography.south
+        if width > 0 and height > 0 and width * height > limits.area_deg2:
+            details.append(
+                Detail(
+                    "geography",
+                    "unbounded_request",
+                    f"bounding box exceeds {limits.area_deg2:g} square degrees",
+                )
+            )
     if isinstance(geography, PointRadius) and geography.radius_km > limits.nearest_radius_km:
         details.append(
             Detail("geography.radius_km", "invalid_geography", "radius exceeds the limit")

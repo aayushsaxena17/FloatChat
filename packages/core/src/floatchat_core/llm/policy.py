@@ -14,10 +14,11 @@ import logging
 import threading
 import time
 from collections.abc import Callable, Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from ..query.errors import QueryError
+from ..telemetry import meters
 from .config import LlmSettings
 from .ledger import CallRecord, Ledger, MemoryLedger, today
 from .pricing import PriceTable
@@ -34,6 +35,13 @@ from .provider import (
 )
 
 log = logging.getLogger("floatchat.llm")
+
+
+def seconds_to_midnight(now: datetime) -> int:
+    """Seconds until the next 00:00 UTC, for Retry-After on a daily allowance."""
+    current = now.astimezone(UTC)
+    midnight = (current + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(1, int((midnight - current).total_seconds()))
 
 
 class CircuitBreaker:
@@ -84,10 +92,15 @@ class CallContext:
         conversation_id: str | None = None,
         message_id: str | None = None,
         correlation_id: str | None = None,
+        account_id: str | None = None,
+        token_cap: int | None = None,
     ) -> None:
         self.conversation_id = conversation_id
         self.message_id = message_id
         self.correlation_id = correlation_id
+        # Stage 7 (ADR-0088): the account the call is charged to and its tokens-per-day quota.
+        self.account_id = account_id
+        self.token_cap = token_cap
 
 
 class _Route:
@@ -152,12 +165,22 @@ class ResilientProvider:
 
     # ----- guards ----------------------------------------------------------------------------
 
-    def _check_caps(self) -> None:
-        totals = self.ledger.totals(today(self._clock))
+    def _check_caps(self, context: CallContext | None = None) -> None:
+        day = today(self._clock)
+        totals = self.ledger.totals(day)
         if self.settings.daily_usd_cap and totals.usd >= self.settings.daily_usd_cap:
             raise QueryError("llm_budget_exhausted")
         if self.settings.daily_token_cap and totals.tokens >= self.settings.daily_token_cap:
             raise QueryError("llm_budget_exhausted")
+        if context is not None and context.account_id and context.token_cap:
+            used = self.ledger.account_totals(context.account_id, day).tokens
+            if used >= context.token_cap:
+                raise QueryError(
+                    "quota_exceeded",
+                    message="You have used today's assistant allowance for your account. "
+                    "It resets at 00:00 UTC.",
+                    headers={"Retry-After": str(seconds_to_midnight(self._clock()))},
+                )
 
     def _routes(self) -> list[_Route]:
         """The routes to try in order; a route with an open breaker is skipped.
@@ -175,9 +198,9 @@ class ResilientProvider:
             raise QueryError("llm_unavailable")
         return usable
 
-    def _before(self) -> list[_Route]:
+    def _before(self, context: CallContext | None = None) -> list[_Route]:
         routes = self._routes()
-        self._check_caps()
+        self._check_caps(context)
         return routes
 
     def _record(
@@ -196,6 +219,7 @@ class ResilientProvider:
         usd, flagged = self.prices.estimate(
             model, usage.input_tokens, usage.output_tokens + usage.thinking_tokens
         )
+        meters.llm_call(self.provider.name, model, status, usage.input_tokens, usage.output_tokens)
         record = CallRecord(
             feature=feature,
             provider=self.provider.name,
@@ -214,6 +238,7 @@ class ResilientProvider:
             conversation_id=None if context is None else context.conversation_id,
             message_id=None if context is None else context.message_id,
             correlation_id=None if context is None else context.correlation_id,
+            account_id=None if context is None else context.account_id,
         )
         try:
             self.ledger.record(record)
@@ -312,10 +337,11 @@ class ResilientProvider:
         prompt_version: str,
         context: CallContext | None = None,
     ) -> StructuredResult:
-        routes = self._before()
+        routes = self._before(context)
         started = self._monotonic()
 
         def failed(route: _Route, error: ProviderError) -> None:
+            meters.llm_structured_failure(self.provider.name, route.provider.model)
             self._record(
                 request.purpose,
                 prompt_version,

@@ -909,3 +909,46 @@ Plan [docs/stage6-plan.md](docs/stage6-plan.md), ADR-0082 to ADR-0085.
       report is now reported and never selected.
 - [x] Gate report `docs/stage6-gate.md`.
 - [ ] Pull request (draft #19 open; final push pending the credential channel).
+
+## Stage 7 - auth, quotas, security, observability (branch `codex/stage-7`, from `main`)
+
+Plan [docs/stage7-plan.md](docs/stage7-plan.md), ADR-0087 to ADR-0091; the owner's provider
+checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
+
+- [x] Plan and ADRs written before code (2026-10-16).
+- [x] Advisor agreement recorded (ADR-0039, 2026-10-16): agreed with amendments, applied in the
+      same commit: `app.audit_event` in the migration, Dex `allowedOrigins`, approval skip and
+      healthcheck, the issuer rewrite as a prefix pair applied to every discovery URL,
+      `sessionStorage` instead of in-memory tokens, the existing-test strategy named, the Dex
+      access-token format verified first, the verification-mail wording, the existing
+      `plan_invalid`/`payload_too_large` envelopes reused, `--no-emit-workspace`, Trivy in the
+      docker job, `TRUSTED_PROXY_HOPS`, Prometheus naming and resource labels, Jaeger
+      `max-traces`, and an early memory measurement.
+- [x] Migration 0021: accounts, audit events, usage, ledger account, trace context (2026-10-17).
+- [x] W1 auth core (`floatchat_core.auth`, `/v1/auth/config`, `/v1/auth/me`, bearer middleware,
+      OpenAPI security scheme) and W2 account scoping of chat, jobs and forecasts; Dex in the dev
+      stack (its access token verified to be an RS256 JWT with `aud` = client id). Web login,
+      guards, account menu, admin gate, Playwright sign-in helper (W6 except the admin pages).
+- [x] W2 remainder: `scripts/dev_token.py`; `FLOATCHAT_API_TOKEN` or a Dex token in the forecast
+      harness, the Stage 5 report and the integration run.
+- [x] W3 quotas (ADR-0088): policies with overrides, Redis sliding window with fallback, job
+      concurrency at admission, per-account LLM token day, bounding-box area, usage accounting.
+- [x] W5 observability (ADR-0090): SDK in the API and workers, trace context across the queues,
+      the §18 instruments, Jaeger and Prometheus in the `observability` profile, `--lean`,
+      four alert rules, `docs/observability.md`.
+- [x] W7 admin API and pages: accounts (role, disabled, allowances, audited, last-administrator
+      guard), usage, ingestion runs with chunks and events.
+- [x] W4 security (ADR-0089): body cap, CORS allow-list, response headers, the security suite
+      (40 tests), dependency audits, Trivy scans and SBOMs in CI, `make sbom`.
+- [x] Stack rebuilt 2026-10-17 with the owner's Auth0 values: `/v1/auth/config` names the tenant,
+      an unauthenticated call is 401, migration 0021 applied; the Dex sign-in passes end to end
+      in the browser (scaffold spec). Auth0's own login still fails until the FloatChat API is
+      registered in the tenant (its error names the missing resource server).
+- [x] W8 gate report `docs/stage7-gate.md` with `reports/stage7_2026-10-18.*` (2026-10-18): 2090
+      Python tests, 93 web tests, security suite 38, 429 with Retry-After measured, chat and
+      export traces in Jaeger, 15 series and 4 alert rules in Prometheus.
+- [x] ADR-0092 (2026-12-06): FloatChat's own sign-in page over the three.js ocean, with
+      `OIDC_CONNECTION=google-oauth2` sending the button straight to Google through Auth0.
+- [ ] Push and pull request.
+- [x] Owner sign-in verified 2026-12-06: the Auth0 API is registered, Google is enabled for the
+      application, and the owner signed in through "Continue with Google" on the dev stack.

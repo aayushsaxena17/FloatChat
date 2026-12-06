@@ -28,3 +28,18 @@ jobs:
         run: git fetch --no-recurse-submodules origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
       - run: python scripts/security/install_gitleaks.py
       - run: python scripts/security/scan.py history
+  dependency-audit:
+    name: dependency-audit
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { version: '0.10.4', python-version: '3.12.12' }
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24.15.0', cache: pnpm }
+      # Stage 7 (ADR-0089): the frozen Python export and the production JavaScript tree.
+      - run: uv export --all-packages --frozen --no-dev --no-emit-workspace --no-hashes -o /tmp/requirements.txt
+      - run: uvx pip-audit==2.10.1 --strict --progress-spinner off -r /tmp/requirements.txt
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm audit --prod --audit-level=high

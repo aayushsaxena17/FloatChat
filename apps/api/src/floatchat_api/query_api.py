@@ -6,8 +6,6 @@ correlation ID on every response, no raw SQL anywhere. Authentication arrives wi
 
 import json
 import logging
-import re
-import uuid
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
@@ -27,13 +25,15 @@ from floatchat_core.query.errors import Detail, QueryError
 from floatchat_core.query.limits import QueryLimits
 from floatchat_core.query.plan import BoundingBox, DepthRange, NamedRegion
 from floatchat_core.query.router import QueryService
+from floatchat_core.telemetry import meters
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
+from floatchat_api.correlation import CORRELATION_HEADER, correlation_id
+from floatchat_api.quota_api import policy_for
+
 log = logging.getLogger("floatchat.api")
-CORRELATION_HEADER = "X-Correlation-ID"
-CORRELATION_TOKEN = re.compile(r"^[A-Za-z0-9._:-]{1,64}$")
 Geography = NamedRegion | BoundingBox | None
 
 
@@ -403,13 +403,6 @@ def object_fetcher(settings: Settings) -> Callable[[str, int], bytes]:
     return fetch
 
 
-def correlation_id(request: Request) -> str:
-    supplied = request.headers.get(CORRELATION_HEADER, "")
-    if CORRELATION_TOKEN.fullmatch(supplied):
-        return supplied
-    return str(uuid.uuid4())
-
-
 def _geography(region: str | None, bbox: str | None) -> Geography:
     if region is not None and bbox is not None:
         raise QueryError(
@@ -477,10 +470,12 @@ def install(app: FastAPI, runtime: QueryRuntime) -> None:
     @app.exception_handler(QueryError)
     async def query_error(request: Request, error: QueryError) -> JSONResponse:
         identifier = getattr(request.state, "correlation_id", None) or correlation_id(request)
+        if error.code == "plan_invalid":
+            meters.plan_validation_failure("api")
         return JSONResponse(
             error.as_dict(identifier),
             status_code=error.status,
-            headers={CORRELATION_HEADER: identifier},
+            headers={CORRELATION_HEADER: identifier, **error.headers},
         )
 
     @app.exception_handler(RequestValidationError)
@@ -622,7 +617,11 @@ def install(app: FastAPI, runtime: QueryRuntime) -> None:
             )
         # The query is synchronous (PostgreSQL, DuckDB, the part cache); on the event loop it
         # would hold every other request until it finished (ADR-0066).
-        return await run_in_threadpool(lambda: runtime.service().query(document))
+        policy = policy_for(request)
+        limits = runtime.limits.model_copy(
+            update={"time_span_days": policy.time_span_days, "area_deg2": policy.area_deg2}
+        )
+        return await run_in_threadpool(lambda: runtime.service().query(document, limits))
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(request: Request, error: StarletteHTTPException) -> JSONResponse:

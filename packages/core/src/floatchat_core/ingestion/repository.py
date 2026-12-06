@@ -232,6 +232,7 @@ class Repository:
         scheduled: bool = False,
         input_kind: str | None = None,
         descriptor: dict[str, Any] | None = None,
+        trace_context: str | None = None,
     ) -> dict[str, Any]:
         # A gdac run carries the gdac-core-v1 contract; the SQL derives the scope from it.
         contract = GDAC_SOURCE_CONTRACT if input_kind == "gdac" else SOURCE_CONTRACT
@@ -256,6 +257,12 @@ class Repository:
                 cursor.execute(
                     "SELECT app.persist_input(%s,1,%s,%s)",
                     (uuid.UUID(result["run_id"]), input_kind, Jsonb(descriptor or {})),
+                )
+            if result["kind"] == "created" and trace_context:
+                # Stage 7 (ADR-0090): the run continues the trace of the job that admitted it.
+                cursor.execute(
+                    "UPDATE app.ingestion_run SET trace_context=%s WHERE id=%s",
+                    (trace_context[:512], uuid.UUID(result["run_id"])),
                 )
             return result
 

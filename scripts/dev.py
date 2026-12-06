@@ -12,6 +12,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+LEAN = False
 
 
 def docker_command() -> str:
@@ -129,6 +130,9 @@ def compose(*args: str, timeout: int = 300) -> None:
         *args,
     ]
     environment = {**os.environ, "APPLICATION_COMMIT": application_commit()}
+    # Stage 7 (ADR-0090): Jaeger and Prometheus run unless the caller asked for a lean stack.
+    if not LEAN and "COMPOSE_PROFILES" not in environment:
+        environment["COMPOSE_PROFILES"] = "observability"
     subprocess.run(command, cwd=ROOT, check=True, timeout=timeout, env=environment)
 
 
@@ -178,7 +182,14 @@ def published_port(name: str, default: int) -> int:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("action", choices=["dev", "stop", "build", "restart", "seed-corpus"])
+    parser.add_argument(
+        "--lean",
+        action="store_true",
+        help="leave Jaeger and Prometheus out (heavy local runs on a small host)",
+    )
     args = parser.parse_args()
+    global LEAN
+    LEAN = args.lean
     try:
         if args.action == "dev":
             docker_command()
