@@ -2757,6 +2757,11 @@ others bundled in pnpm 10.33.0 and in the base image's npm. pnpm is 10.34.9 ever
 runs. pnpm 10.34.9 still bundles cross-spawn 7.0.6, whose advisory (CVE-2026-137199) is
 command injection on Windows only; `.trivyignore.yaml` accepts it for corepack's copy of pnpm
 alone, until 2027-03-06.
+The next scan found two more Windows-only cross-spawn advisories and twenty tar advisories in
+pnpm's bundled tar 7.5.22. They are fixed only in tar 8, and no pnpm release bundles tar 8 yet
+(11.29.0 ships 7.5.23). The owner accepted all of them on 2026-12-06, again for corepack's copy
+of pnpm alone and until 2027-03-06. pnpm uses that tar only at build time, on packages whose
+sha512 the frozen lockfile pins, and the deployed web app is static files without pnpm.
 
 ## ADR-0090 - OpenTelemetry end to end: SDK, Jaeger and Prometheus in the dev stack, queue propagation, metrics and alerts
 
