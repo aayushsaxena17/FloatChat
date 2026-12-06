@@ -1,3 +1,12 @@
 # Stage 7 (ADR-0089): findings accepted with a reason and an expiry. Trivy reads this file in
 # CI and from `make sbom`; an entry past its expiry fails the scan again.
-vulnerabilities: []
+vulnerabilities:
+  # cross-spawn 7.0.6 bundled inside pnpm 10.34.9 itself (the latest 10.x); the app's own
+  # dependency is 7.1.2. The flaw is command injection on Windows only and the image is Linux.
+  # Scoped to corepack's copy of pnpm so a regression in the lockfile still fails the scan.
+  - id: CVE-2026-137199
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: Windows-only flaw in pnpm's bundled cross-spawn; the web image runs on Linux.
+    expired_at: 2027-03-06

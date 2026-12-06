@@ -2750,6 +2750,13 @@ in the API image, 7 critical) and on the `uv` binary left in the API image. Both
 `apt-get upgrade` at build time, and the API image removes `uv` after installing the
 environment; nothing runs it at runtime. Base digests stay pinned; the upgrade step trades
 byte-for-byte reproducible builds for current security fixes.
+The web image's scan then failed on Node packages: vitest 4.0.18, undici and cross-spawn in
+the lockfile (now vitest 4.1.12, undici 7.30.5, cross-spawn 7.1.2); tar, sigstore, pacote and
+others bundled in pnpm 10.33.0 and in the base image's npm. pnpm is 10.34.9 everywhere
+(`packageManager`, CI, the image), and the image deletes the bundled npm, which nothing in it
+runs. pnpm 10.34.9 still bundles cross-spawn 7.0.6, whose advisory (CVE-2026-137199) is
+command injection on Windows only; `.trivyignore.yaml` accepts it for corepack's copy of pnpm
+alone, until 2027-03-06.
 
 ## ADR-0090 - OpenTelemetry end to end: SDK, Jaeger and Prometheus in the dev stack, queue propagation, metrics and alerts
 
@@ -2794,6 +2801,13 @@ fan-out; one more process now); Grafana Tempo, Loki and Grafana (rejected on mem
 operating surface for this stage); Prometheus scraping a `/metrics` endpoint on every service
 (rejected: workers would each need an HTTP listener; the OTLP receiver keeps one path);
 `prometheus-client` directly (rejected: a second metrics API beside OTel).
+
+Amendment (2026-12-06, CI drift): the run's trace context was written with a plain
+`UPDATE app.ingestion_run`, which the ingestion role may not do (Stage 1 gives it writes only
+through functions). The permission error was retried as a transient database failure, so a
+historical export stayed `fetching` forever; the integration run found it once CI reached
+that scenario again. Migration 0023 adds `app.set_run_trace(uuid, text)`, a security-definer
+function that fills `trace_context` once and nothing else, and the repository calls it.
 
 ## ADR-0091 - Admin API and screens: accounts, usage, ingestion runs
 
