@@ -952,3 +952,17 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
 - [ ] Push and pull request.
 - [x] Owner sign-in verified 2026-12-06: the Auth0 API is registered, Google is enabled for the
       application, and the owner signed in through "Continue with Google" on the dev stack.
+
+## Stage 8 - deployment, release and write-up (branch `codex/stage-8`, from `codex/stage-7`)
+
+- [x] Plan `docs/stage8-plan.md` (2026-12-06): write-up first; hosting must be free.
+- [x] Public README rewritten (as-built architecture, results from committed reports, limitations,
+      citations); the operational guide moved to `docs/development.md`. The NL result accuracy
+      there now matches the report (91.4% with retrieval, 90.0% schema-only).
+- [x] Demo script `docs/demo-script.md`.
+- [x] Screenshots in `docs/images/` (2026-12-06; the chat answer from Gemini, the Arabian Sea
+      temperature forecast run fresh and matching the committed report).
+- [ ] The demo video.
+- [ ] Hosting decision and deployment.
+- [ ] Technical report `docs/report/`, runbooks, backups.
+
