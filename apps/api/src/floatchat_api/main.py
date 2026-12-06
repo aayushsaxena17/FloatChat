@@ -1,6 +1,6 @@
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 
@@ -42,12 +42,17 @@ def create_app(
     auth_runtime: AuthRuntime | None = None,
     quota_runtime: QuotaRuntime | None = None,
     admin_store: AdminStore | None = None,
+    admin_clock: Callable[[], datetime] | None = None,
     security: SecuritySettings | None = None,
 ) -> FastAPI:
     runtime = QueryRuntime(service=query_service)
     auth = auth_runtime or AuthRuntime(authenticator=authenticator)
     quotas = quota_runtime or QuotaRuntime()
-    admin = AdminRuntime(auth, quotas, admin_store)
+    admin = (
+        AdminRuntime(auth, quotas, admin_store, clock=admin_clock)
+        if admin_clock is not None
+        else AdminRuntime(auth, quotas, admin_store)
+    )
     chat_runtime = ChatRuntime(runtime, service=chat_service, store=chat_store)
     jobs = jobs_runtime or JobsRuntime(store=jobs_store)
     forecasts = ForecastRuntime(

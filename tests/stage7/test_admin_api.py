@@ -42,6 +42,7 @@ def world():
         authenticator=issuer.authenticator(accounts),
         quota_runtime=quotas,
         admin_store=admin_store,
+        admin_clock=lambda: NOW,
     )
     client = TestClient(app, raise_server_exceptions=False)
     # Provision the two accounts and some usage.
