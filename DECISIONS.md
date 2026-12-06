@@ -2737,6 +2737,15 @@ replayed to the application, because an exception raised from inside `receive()`
 500 through the middleware stack rather than as the 413 envelope. CORS is installed only when
 `CORS_ALLOWED_ORIGINS` names origins. Trivy reads accepted findings from `.trivyignore.yaml`.
 
+Amendment (2026-12-06, CI drift): `aquasecurity/trivy-action` is pinned by commit
+(`ed142fd`, v0.36.0). The action's tags were hijacked in March 2026 and the unprefixed tags,
+including the `0.33.1` this ADR used, were deleted, so CI could no longer resolve it; release
+tags can move, commits cannot. New advisories were fixed by version bumps: certifi 2026.11.20,
+OpenTelemetry 1.45.2 / 0.66b2, pydantic-settings 2.14.2, vite 7.3.8, react-router 7.18.7. The
+database image now installs PostGIS 3.6.4 from the PGDG archive with an exact version: the live
+repository had moved to a 3.7.0 build for newer 17.x servers that fails to load on the pinned
+17.6 server (`undefined symbol: heap_datum_check`), which broke every fresh image build.
+
 ## ADR-0090 - OpenTelemetry end to end: SDK, Jaeger and Prometheus in the dev stack, queue propagation, metrics and alerts
 
 Status: accepted under the owner's authority (ADR-0039), 2026-10-16.
