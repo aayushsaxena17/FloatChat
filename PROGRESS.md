@@ -950,5 +950,5 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
 - [x] ADR-0092 (2026-12-06): FloatChat's own sign-in page over the three.js ocean, with
       `OIDC_CONNECTION=google-oauth2` sending the button straight to Google through Auth0.
 - [ ] Push and pull request.
-- Needs from Aayush: register the API (`https://api.floatchat.app`, RS256) in the Auth0 tenant
-  so the SPA may request it (checklist step 3); the four values are already in the config env.
+- [x] Owner sign-in verified 2026-12-06: the Auth0 API is registered, Google is enabled for the
+      application, and the owner signed in through "Continue with Google" on the dev stack.
