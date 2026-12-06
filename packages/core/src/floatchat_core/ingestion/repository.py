@@ -260,9 +260,10 @@ class Repository:
                 )
             if result["kind"] == "created" and trace_context:
                 # Stage 7 (ADR-0090): the run continues the trace of the job that admitted it.
+                # The pool has no UPDATE on runs; migration 0023's function sets only this.
                 cursor.execute(
-                    "UPDATE app.ingestion_run SET trace_context=%s WHERE id=%s",
-                    (trace_context[:512], uuid.UUID(result["run_id"])),
+                    "SELECT app.set_run_trace(%s,%s)",
+                    (uuid.UUID(result["run_id"]), trace_context[:512]),
                 )
             return result
 

@@ -121,7 +121,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
-        with: { version: '10.33.0' }
+        with: { version: '10.34.9' }
       - uses: actions/setup-node@v4
         with: { node-version: '24.15.0' }
       - run: pnpm install --frozen-lockfile
@@ -144,26 +144,26 @@ jobs:
       # fail; accepted findings live in .trivyignore.yaml with an expiry) and CycloneDX SBOMs.
       - run: docker build -t floatchat-api:local -f infra/docker/api.Dockerfile --target runtime .
       - run: docker build -t floatchat-web:local -f infra/docker/web.Dockerfile --target build .
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned by commit after the March 2026 tag compromise
         with:
           image-ref: floatchat-api:local
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
           trivyignores: .trivyignore.yaml
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned by commit after the March 2026 tag compromise
         with:
           image-ref: floatchat-web:local
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: '1'
           trivyignores: .trivyignore.yaml
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned by commit after the March 2026 tag compromise
         with:
           image-ref: floatchat-api:local
           format: cyclonedx
           output: sbom-api.cdx.json
-      - uses: aquasecurity/trivy-action@0.33.1
+      - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned by commit after the March 2026 tag compromise
         with:
           image-ref: floatchat-web:local
           format: cyclonedx
@@ -183,7 +183,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with: { version: '0.10.4', python-version: '3.12.12' }
       - uses: pnpm/action-setup@v4
-        with: { version: '10.33.0' }
+        with: { version: '10.34.9' }
       - uses: actions/setup-node@v4
         with: { node-version: '24.15.0' }
       - run: uv sync --all-packages --frozen

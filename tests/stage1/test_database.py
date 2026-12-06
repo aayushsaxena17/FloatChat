@@ -1630,6 +1630,15 @@ def test_B07_ingestor_cannot_write_scientific_targets_or_extensions(postgres):
         )
         == "t"
     )
+    # Stage 7: the run trace is written through a function, never a table UPDATE grant.
+    assert (
+        postgres(
+            "SELECT has_table_privilege('floatchat_ingestor','app.ingestion_run','UPDATE'),"
+            " has_function_privilege('floatchat_ingestor',"
+            "'app.set_run_trace(uuid,text)','EXECUTE')"
+        )
+        == "f|t"
+    )
     postgres("BEGIN; SET ROLE floatchat_ingestor; DELETE FROM app.argo_profile;", expected=3)
     postgres("BEGIN; SET ROLE floatchat_ingestor; CREATE TABLE app.evil(value int);", expected=3)
     postgres(

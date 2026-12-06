@@ -1,3 +1,149 @@
 # Stage 7 (ADR-0089): findings accepted with a reason and an expiry. Trivy reads this file in
 # CI and from `make sbom`; an entry past its expiry fails the scan again.
-vulnerabilities: []
+vulnerabilities:
+  # cross-spawn 7.0.6 bundled inside pnpm 10.34.9 itself (the latest 10.x); the app's own
+  # dependency is 7.1.2. The flaw is command injection on Windows only and the image is Linux.
+  # Scoped to corepack's copy of pnpm so a regression in the lockfile still fails the scan.
+  - id: CVE-2026-137199
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: Windows-only flaw in pnpm's bundled cross-spawn; the web image runs on Linux.
+    expired_at: 2027-03-06
+  # Accepted by the owner on 2026-12-06. The two other cross-spawn advisories in pnpm's copy
+  # are also Windows-only.
+  - id: CVE-2026-137197
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: Windows-only flaw in pnpm's bundled cross-spawn; the web image runs on Linux.
+    expired_at: 2027-03-06
+  - id: CVE-2026-137198
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: Windows-only flaw in pnpm's bundled cross-spawn; the web image runs on Linux.
+    expired_at: 2027-03-06
+  # tar 7.5.22 bundled inside pnpm 10.34.9. These advisories are fixed only in tar 8, which
+  # no pnpm release bundles yet (11.29.0 ships 7.5.23). pnpm uses it only to unpack packages
+  # whose sha512 the frozen lockfile pins, at build time; the deployed site is static files.
+  - id: CVE-2026-140229
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140230
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140231
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140234
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140235
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140236
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140238
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140239
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140240
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140241
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140242
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140244
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140245
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140246
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140247
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140248
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140249
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140250
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140251
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06
+  - id: CVE-2026-140252
+    paths:
+      - "root/.cache/node/corepack/**"
+      - "home/node/.cache/node/corepack/**"
+    statement: pnpm's bundled tar, used only at build time on lockfile-pinned packages.
+    expired_at: 2027-03-06

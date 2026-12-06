@@ -1,12 +1,15 @@
 FROM library/python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c AS runtime
 ENV UV_LINK_MODE=copy UV_COMPILE_BYTECODE=1 PATH="/app/.venv/bin:$PATH"
 WORKDIR /app
+# Debian's security fixes, applied at build time: the pinned base predates them (ADR-0089).
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 RUN pip install --no-cache-dir uv==0.10.4
 COPY pyproject.toml uv.lock .python-version ./
 COPY apps/api apps/api
 COPY packages/core packages/core
 COPY workers workers
-RUN uv sync --all-packages --frozen --no-dev
+# uv only installs the environment; it is removed so the runtime image does not ship it.
+RUN uv sync --all-packages --frozen --no-dev && pip uninstall -y uv
 COPY infra/alembic.ini infra/alembic.ini
 COPY infra/migrations infra/migrations
 COPY scripts/bootstrap_db.py scripts/bootstrap_db.py
