@@ -960,7 +960,9 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
       citations); the operational guide moved to `docs/development.md`. The NL result accuracy
       there now matches the report (91.4% with retrieval, 90.0% schema-only).
 - [x] Demo script `docs/demo-script.md`.
-- [ ] Screenshots in `docs/images/` (dashboard, map, chat, forecast) and the demo video.
+- [x] Screenshots in `docs/images/` (2026-12-06; the chat answer from Gemini, the Arabian Sea
+      temperature forecast run fresh and matching the committed report).
+- [ ] The demo video.
 - [ ] Hosting decision and deployment.
 - [ ] Technical report `docs/report/`, runbooks, backups.
 

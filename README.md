@@ -9,12 +9,13 @@ traced to the source data and the query that produced it.
 It started as a hackathon prototype that loaded one Parquet file into a chatbot. This repository is
 the rebuild into a data platform with a conversational interface on top.
 
-<!-- Screenshots: captured from the running stack into docs/images/ (see docs/demo-script.md). -->
-| Dashboard | Map |
+![FloatChat dashboard: an Argo float in the three.js ocean scene](docs/images/hero.png)
+
+| Coverage, map and monthly averages | Profile locations for a region |
 |---|---|
-| ![Dashboard with the ocean hero, coverage and charts](docs/images/dashboard.png) | ![Map of profile locations and float trajectories](docs/images/map.png) |
-| **Assistant** | **Forecast** |
-| ![A chat answer with the interpretation panel open](docs/images/chat.png) | ![A forecast with intervals and the backtest table](docs/images/forecast.png) |
+| ![Coverage panel, profile map and monthly temperature and salinity charts](docs/images/dashboard.png) | ![Arabian Sea profiles on the map with the profile list](docs/images/map.png) |
+| **A question answered from an executed query** | **A forecast with its backtest** |
+| ![Monthly mean salinity answer with chart, provenance and the model named](docs/images/chat.png) | ![Arabian Sea temperature forecast with intervals and the backtest table](docs/images/forecast.png) |
 
 ## What it does
 
