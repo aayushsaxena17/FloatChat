@@ -70,6 +70,8 @@ async function checkpoint(page: Page, name: string) {
 test("dashboard: Arabian Sea, January 2025, 0-100 dbar shows map points and a profile chart", async ({
   page,
 }) => {
+  // Stage 7 (ADR-0087): the dashboard is behind sign-in.
+  await signIn(page);
   await page.goto("/");
   await expect(page).toHaveURL(/\/dashboard/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(

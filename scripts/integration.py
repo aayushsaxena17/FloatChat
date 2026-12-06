@@ -161,7 +161,9 @@ def forecast_scenario(api_port: int) -> dict[str, object]:
 def main() -> None:
     docker = docker_command()
     project = "floatchat-stage0-test-" + uuid.uuid4().hex[:12]
-    api_port, web_port = port(), port()
+    # Stage 7 (ADR-0087): the browser signs in through Dex, which accepts only the origins and
+    # redirect URIs in infra/dex/config.yaml, so the web port is fixed like the issuer's 5556.
+    api_port, web_port = port(), 5173
     evidence: list[dict[str, object]] = []
     complete = False
     with integration_directory(project) as private:
