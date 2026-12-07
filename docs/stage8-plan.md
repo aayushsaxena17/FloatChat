@@ -1,6 +1,6 @@
 # Stage 8 plan - deployment, release and write-up (started 2026-12-06)
 
-Status: **in progress on `codex/stage-8`**, stacked on `codex/stage-7` (PR #22). Scope: build
+Status: **in progress**; part 1 (README, demo script) merged in #23, the report on `codex/stage-8-report`. Scope: build
 prompt "Stage 8", PRD §19, §19.5, §26, §30.5.
 
 ## 0. What is decided
@@ -25,14 +25,20 @@ prompt "Stage 8", PRD §19, §19.5, §26, §30.5.
    region and deployment details follow in an ADR once the subscription exists. Oracle was
    dropped after the card was declined.
 
+5. **Technical report** (`docs/report/floatchat-technical-report.md`, 2026-12-07): problem,
+   system, evaluation method, results, limitations and future work (PRD §30.5), six A4 pages when
+   printed. Every result is copied from a committed report and cited beside it. RQ1 is reported
+   as unanswered: the only benchmark run used the offline rule-based planner. A Gemini run would
+   replace that row once the gold plans are reviewed. The report is updated after deployment for
+   the rest of RQ4 and the drills.
+
 ## 1. Open
 
-- Fresh image builds fail since PostGIS moved on: `postgresql-17-postgis-3` is installed unpinned
-  on a pinned `postgres:17.6` base and now needs a newer server (`heap_datum_check`). Fix before
-  any deployment, together with the removed `trivy-action@0.33.1` tag and the dependency
-  advisories (certifi, opentelemetry-api, pydantic-settings) that turned CI red.
-- Screenshots and the demo video need the stack running: captured in one session following
-  `docs/demo-script.md`, into `docs/images/`.
+- Done 2026-12-06 in #24: the CI drift (PostGIS pin, Trivy action pin, advisories) plus two
+  Stage 7 bugs the end-to-end suite found (historical exports stuck in `fetching`, sign-in
+  ignoring the return page).
+- Screenshots are in `docs/images/` (2026-12-06); the demo video still needs the stack running,
+  following `docs/demo-script.md`.
 - The rest of the build prompt (production Compose with Caddy, VM bootstrap, staging and
-  production, GHCR images, backups with a restore drill, runbooks, the technical report) is
-  planned once the host is known.
+  production, GHCR images, backups with a restore drill, runbooks) is planned once the Azure
+  subscription exists.

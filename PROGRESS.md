@@ -964,5 +964,6 @@ checklist [docs/stage7-oidc-setup.md](docs/stage7-oidc-setup.md).
       temperature forecast run fresh and matching the committed report).
 - [ ] The demo video.
 - [ ] Hosting decision and deployment.
-- [ ] Technical report `docs/report/`, runbooks, backups.
+- [x] Technical report `docs/report/floatchat-technical-report.md` (2026-12-07; RQ1 awaits a model run).
+- [ ] Runbooks, backups.
 

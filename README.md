@@ -81,6 +81,8 @@ Docker Compose, GitHub Actions.
 
 Every number below is copied from a committed report, which records its commit, dataset and
 settings. Numbers are not edited by hand.
+The [technical report](docs/report/floatchat-technical-report.md) explains the method behind
+each result and what they do not show.
 
 | Area | Result | Report |
 |---|---|---|
